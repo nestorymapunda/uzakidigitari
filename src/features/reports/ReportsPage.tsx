@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatTZS, formatDate } from '../../lib/utils'
@@ -27,6 +27,32 @@ interface ReportData {
   summary?: string
 }
 
+interface DayPoint { label: string; value: number }
+interface FrequentProduct { name: string; quantity: number; amount: number }
+
+function dayKey(value: string | Date) {
+  const date = new Date(value)
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function SalesBars({ points }: { points: DayPoint[] }) {
+  const max = Math.max(...points.map(point => point.value), 1)
+  return (
+    <div className="sales-chart">
+      {points.map(point => (
+        <div key={point.label} className="sales-bar" title={formatTZS(point.value)}>
+          <div className="sales-bar-track">
+            <div className="sales-bar-fill" style={{ height: `${Math.max(4, (point.value / max) * 100)}%` }} />
+          </div>
+          <span>{point.label}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function ReportsPage() {
   const { activeBusiness, activeBranch } = useAuth()
   const [selectedReport, setSelectedReport] = useState<string | null>(null)
@@ -37,6 +63,96 @@ export function ReportsPage() {
   const [dateTo, setDateTo] = useState(new Date().toISOString().split('T')[0])
   const [reportData, setReportData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(false)
+  const [monthLoading, setMonthLoading] = useState(true)
+  const [monthProfit, setMonthProfit] = useState(0)
+  const [monthLoss, setMonthLoss] = useState(0)
+  const [monthExpenses, setMonthExpenses] = useState(0)
+  const [stockMoney, setStockMoney] = useState(0)
+  const [weekPoints, setWeekPoints] = useState<DayPoint[]>([])
+  const [monthPoints, setMonthPoints] = useState<DayPoint[]>([])
+  const [frequent, setFrequent] = useState<FrequentProduct[]>([])
+
+  useEffect(() => {
+    if (activeBusiness && activeBranch) loadMonthly()
+  }, [activeBusiness?.id, activeBranch?.id])
+
+  async function loadMonthly() {
+    if (!activeBusiness || !activeBranch) return
+    setMonthLoading(true)
+    const now = new Date()
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+    const weekStart = new Date(now)
+    weekStart.setDate(now.getDate() - 6)
+    weekStart.setHours(0, 0, 0, 0)
+    const from = weekStart < monthStart ? weekStart : monthStart
+    const monthDate = monthStart.toISOString().slice(0, 10)
+    const today = now.toISOString().slice(0, 10)
+
+    const [{ data: receipts }, { data: expenses }, { data: inventory }] = await Promise.all([
+      supabase
+        .from('receipts')
+        .select('total, created_at, items:receipt_items(product_name, quantity, line_total, product:products(cost_price))')
+        .eq('branch_id', activeBranch.id)
+        .eq('status', 'COMPLETED')
+        .gte('created_at', from.toISOString()),
+      supabase
+        .from('expenses')
+        .select('amount')
+        .eq('branch_id', activeBranch.id)
+        .gte('expense_date', monthDate)
+        .lte('expense_date', today),
+      supabase
+        .from('inventory')
+        .select('quantity_on_hand, products(cost_price)')
+        .eq('branch_id', activeBranch.id),
+    ])
+
+    const monthSales = new Map<string, number>()
+    const weekSales = new Map<string, number>()
+    const products = new Map<string, FrequentProduct>()
+    let goodsProfit = 0
+
+    for (let day = 0; day < 7; day += 1) {
+      const date = new Date(weekStart)
+      date.setDate(weekStart.getDate() + day)
+      weekSales.set(dayKey(date), 0)
+    }
+    for (let day = 1; day <= now.getDate(); day += 1) {
+      const date = new Date(now.getFullYear(), now.getMonth(), day)
+      monthSales.set(dayKey(date), 0)
+    }
+
+    for (const receipt of receipts ?? []) {
+      const key = dayKey(receipt.created_at)
+      const total = Number(receipt.total)
+      if (monthSales.has(key)) monthSales.set(key, (monthSales.get(key) ?? 0) + total)
+      if (weekSales.has(key)) weekSales.set(key, (weekSales.get(key) ?? 0) + total)
+      if (new Date(receipt.created_at) < monthStart) continue
+      for (const item of (receipt as any).items ?? []) {
+        const cost = Number(item.product?.cost_price ?? 0) * Number(item.quantity)
+        goodsProfit += Number(item.line_total) - cost
+        const current = products.get(item.product_name) ?? { name: item.product_name, quantity: 0, amount: 0 }
+        current.quantity += Number(item.quantity)
+        current.amount += Number(item.line_total)
+        products.set(item.product_name, current)
+      }
+    }
+
+    const expensesTotal = (expenses ?? []).reduce((sum, row) => sum + Number(row.amount), 0)
+    const net = goodsProfit - expensesTotal
+    const stock = (inventory ?? []).reduce((sum: number, row: any) => {
+      return sum + Number(row.quantity_on_hand) * Number(row.products?.cost_price ?? 0)
+    }, 0)
+
+    setMonthProfit(net > 0 ? net : 0)
+    setMonthLoss(net < 0 ? Math.abs(net) : 0)
+    setMonthExpenses(expensesTotal)
+    setStockMoney(stock)
+    setWeekPoints([...weekSales.entries()].map(([key, value]) => ({ label: key.slice(8), value })))
+    setMonthPoints([...monthSales.entries()].map(([key, value]) => ({ label: key.slice(8), value })))
+    setFrequent([...products.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 8))
+    setMonthLoading(false)
+  }
 
   async function runReport(reportKey: string) {
     if (!activeBusiness || !activeBranch) return
@@ -268,13 +384,56 @@ export function ReportsPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Ripoti</h1>
-          <p className="page-subtitle">Taarifa za biashara zako</p>
+          <p className="page-subtitle">Ripoti ya mwezi huu inajengwa peke yake · {activeBranch?.name}</p>
         </div>
         {reportData && (
           <button className="btn btn-secondary" onClick={printReport}>
             <Printer size={16} /> Chapisha
           </button>
         )}
+      </div>
+
+      <div className="kpi-grid" style={{ marginBottom: 20 }}>
+        {[
+          { label: 'Faida ya mwezi', value: monthProfit, color: '#0A5C45' },
+          { label: 'Hasara ya mwezi', value: monthLoss, color: '#BE3A4E' },
+          { label: 'Matumizi', value: monthExpenses, color: '#B45309' },
+          { label: 'Fedha kwenye stock', value: stockMoney, color: '#1D4ED8' },
+        ].map(card => (
+          <div key={card.label} className="kpi-card">
+            <div className="kpi-label">{card.label}</div>
+            <div className="kpi-value" style={{ color: card.color, marginTop: 8 }}>
+              {monthLoading ? '...' : formatTZS(card.value)}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="dash-grid" style={{ marginBottom: 24 }}>
+        <div className="card-panel">
+          <div className="card-panel-header"><h2 style={{ fontSize: '0.95rem' }}>Mauzo ya wiki</h2></div>
+          <div className="card-panel-body">{monthLoading ? 'Inapakia...' : <SalesBars points={weekPoints} />}</div>
+        </div>
+        <div className="card-panel">
+          <div className="card-panel-header"><h2 style={{ fontSize: '0.95rem' }}>Mauzo ya mwezi</h2></div>
+          <div className="card-panel-body">{monthLoading ? 'Inapakia...' : <SalesBars points={monthPoints} />}</div>
+        </div>
+        <div className="card-panel">
+          <div className="card-panel-header"><h2 style={{ fontSize: '0.95rem' }}>Bidhaa zinazouzwa mara nyingi</h2></div>
+          <div className="card-panel-body">
+            {monthLoading ? 'Inapakia...' : frequent.length === 0 ? (
+              <div className="text-sm text-muted">Bado hakuna mauzo mwezi huu</div>
+            ) : frequent.map(item => (
+              <div key={item.name} className="list-row">
+                <div>
+                  <div style={{ fontWeight: 650 }}>{item.name}</div>
+                  <div className="text-xs text-muted">Idadi: {item.quantity}</div>
+                </div>
+                <span style={{ fontWeight: 700 }}>{formatTZS(item.amount)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Date Range */}
