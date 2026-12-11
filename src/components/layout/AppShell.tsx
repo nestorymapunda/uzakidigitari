@@ -1,28 +1,30 @@
+import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
-import { BottomNav } from './BottomNav'
 import { Topbar } from './Topbar'
 
 export function AppShell() {
+  const [open, setOpen] = useState(() => window.innerWidth > 1024)
+
+  function closeOnMobile() {
+    if (window.innerWidth <= 1024) setOpen(false)
+  }
+
   return (
-    <div className="app-layout">
-      <Sidebar />
-      <div
-        style={{
-          flex: 1,
-          marginLeft: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: '100vh',
-          minWidth: 0,
-        }}
-      >
-        <Topbar />
-        <main className="main-content" style={{ paddingTop: 'var(--space-6)' }}>
+    <div className={`app-layout ${open ? 'sidebar-open' : ''}`}>
+      <button
+        type="button"
+        className="sidebar-backdrop"
+        aria-label="Funga menyu"
+        onClick={() => setOpen(false)}
+      />
+      <Sidebar open={open} onNavigate={closeOnMobile} />
+      <div className="app-main">
+        <Topbar onToggleSidebar={() => setOpen(value => !value)} sidebarOpen={open} />
+        <main className="main-content">
           <Outlet />
         </main>
       </div>
-      <BottomNav />
     </div>
   )
 }

@@ -34,7 +34,7 @@ const NAV_ITEMS = [
   { label: 'Mipangilio', path: '/mipangilio', icon: Settings, roles: ['OWNER_ADMIN','MANAGER'] },
 ]
 
-export function Sidebar() {
+export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
   const { activeBusiness, businesses, myMembership, switchBusiness, signOut } = useAuth()
   const navigate = useNavigate()
   const [bizMenuOpen, setBizMenuOpen] = useState(false)
@@ -49,7 +49,7 @@ export function Sidebar() {
     <aside className="sidebar">
       <div className="sidebar-logo">
         <div className="sidebar-logo-mark"><BrandMark size={20} /></div>
-        <div>
+        <div className="sidebar-logo-copy">
           <div className="sidebar-logo-text">UZA KIDIGITALI</div>
           <div className="sidebar-logo-sub">Commerce Operating System</div>
         </div>
@@ -105,7 +105,7 @@ export function Sidebar() {
         )}
       </div>
 
-      <div style={{ padding: '10px 14px 4px' }}>
+      <div className="sidebar-role" style={{ padding: '10px 14px 4px' }}>
         <span className="badge badge-brand" style={{ fontSize: '0.68rem', background: 'rgba(13,122,95,0.25)', color: '#9FE0C6' }}>
           {ROLE_LABELS[userRole]}
         </span>
@@ -123,10 +123,12 @@ export function Sidebar() {
             <NavLink
               key={item.path}
               to={item.path!}
+              title={open ? undefined : item.label}
+              onClick={onNavigate}
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
             >
               <Icon size={18} />
-              {item.label}
+              <span className="sidebar-label">{item.label}</span>
             </NavLink>
           )
         })}
@@ -140,7 +142,7 @@ export function Sidebar() {
           style={{ color: '#FCA5A5' }}
         >
           <LogOut size={18} />
-          Toka
+          <span className="sidebar-label">Toka</span>
         </button>
       </div>
     </aside>

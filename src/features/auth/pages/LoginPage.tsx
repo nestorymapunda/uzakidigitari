@@ -13,6 +13,53 @@ interface LoginForm {
   password: string
 }
 
+const LOGIN_LOCK_KEY = 'uza_login_lock'
+const LOGIN_MAX_ATTEMPTS = 3
+const LOGIN_LOCK_MS = 3 * 60 * 1000
+
+function readLoginLock(account: string) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LOGIN_LOCK_KEY) || 'null') as {
+      account?: string
+      fails?: number
+      lockedUntil?: number
+    } | null
+    if (!parsed || parsed.account !== account) return { fails: 0, lockedUntil: 0 }
+    if ((parsed.lockedUntil ?? 0) > 0 && (parsed.lockedUntil ?? 0) <= Date.now()) {
+      return { fails: 0, lockedUntil: 0 }
+    }
+    return { fails: parsed.fails ?? 0, lockedUntil: parsed.lockedUntil ?? 0 }
+  } catch {
+    return { fails: 0, lockedUntil: 0 }
+  }
+}
+
+function loginIsLocked(account: string) {
+  return readLoginLock(account).lockedUntil > Date.now()
+}
+
+function recordLoginFailure(account: string) {
+  const current = readLoginLock(account)
+  const fails = current.fails + 1
+  if (fails >= LOGIN_MAX_ATTEMPTS) {
+    localStorage.setItem(LOGIN_LOCK_KEY, JSON.stringify({
+      account,
+      fails: 0,
+      lockedUntil: Date.now() + LOGIN_LOCK_MS,
+    }))
+    return true
+  }
+  localStorage.setItem(LOGIN_LOCK_KEY, JSON.stringify({ account, fails, lockedUntil: 0 }))
+  return false
+}
+
+function clearLoginFailures(account: string) {
+  const current = readLoginLock(account)
+  if (current.fails > 0 || current.lockedUntil > 0) {
+    localStorage.removeItem(LOGIN_LOCK_KEY)
+  }
+}
+
 async function destinationAfterLogin(): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return '/ingia'
@@ -39,9 +86,14 @@ export function LoginPage() {
     const account = data.account.trim()
     const businessCode = data.business_code.trim()
     const isEmail = account.includes('@')
+    const accountKey = account.toLowerCase()
+
+    if (loginIsLocked(accountKey)) return
 
     if (!isEmail && businessCode.length !== 8) {
-      toast.error('Mfanyakazi: weka nambari ya biashara yenye herufi 8')
+      if (!recordLoginFailure(accountKey)) {
+        toast.error('Mfanyakazi: weka nambari ya biashara yenye herufi 8')
+      }
       return
     }
 
@@ -72,6 +124,8 @@ export function LoginPage() {
         )
       }
 
+      clearLoginFailures(accountKey)
+
       if (!isEmail) {
         const { data: { user } } = await supabase.auth.getUser()
         if (user) {
@@ -87,7 +141,9 @@ export function LoginPage() {
 
       navigate(await destinationAfterLogin())
     } catch (err: any) {
-      toast.error(err.message ?? 'Hitilafu imetokea')
+      if (!recordLoginFailure(accountKey)) {
+        toast.error(err.message ?? 'Hitilafu imetokea')
+      }
     } finally {
       setLoading(false)
     }
@@ -120,7 +176,6 @@ export function LoginPage() {
                 autoCapitalize="none"
                 {...register('business_code')}
               />
-              <span className="text-xs text-muted">Mmiliki wa biashara anawaacha tupu. Mfanyakazi anajaza nambari aliyopewa.</span>
             </div>
 
             <div className="form-group">

@@ -1,10 +1,10 @@
-import { Bell, ChevronDown, MapPin } from 'lucide-react'
+import { Bell, ChevronDown, MapPin, Menu } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 
-export function Topbar() {
+export function Topbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar: () => void; sidebarOpen: boolean }) {
   const { activeBranch, branches, switchBranch, profile, activeBusiness } = useAuth()
   const [branchOpen, setBranchOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -37,15 +37,24 @@ export function Topbar() {
   }
 
   return (
-    <header className="topbar" style={{ marginLeft: 'var(--sidebar-width)' }}>
-      <div style={{ position: 'relative', flex: 1 }}>
+    <header className="topbar">
+      <button
+        type="button"
+        className="sidebar-toggle"
+        onClick={onToggleSidebar}
+        aria-label={sidebarOpen ? 'Funga menyu' : 'Fungua menyu'}
+        aria-expanded={sidebarOpen}
+      >
+        <Menu size={20} />
+      </button>
+      <div className="topbar-branch" style={{ position: 'relative', flex: 1, minWidth: 0 }}>
         <button type="button" className="topbar-branch-btn" onClick={() => setBranchOpen(!branchOpen)}>
           <MapPin size={15} color="var(--color-brand-mid)" />
           <span style={{ fontSize: '0.875rem', fontWeight: 650, color: 'var(--color-text)' }}>
             {activeBranch?.name ?? 'Chagua tawi'}
           </span>
           {activeBranch?.location && (
-            <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
+            <span className="topbar-branch-meta">
               · {activeBranch.location}
             </span>
           )}
@@ -117,7 +126,7 @@ export function Topbar() {
           <div className="avatar">
             {(profile?.full_name ?? 'U').charAt(0).toUpperCase()}
           </div>
-          <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-text)' }}>
+          <span className="topbar-user-name">
             {profile?.full_name ?? 'Mtumiaji'}
           </span>
         </button>
