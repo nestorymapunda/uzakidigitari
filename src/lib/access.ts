@@ -1,0 +1,52 @@
+export type AppRole =
+  | 'OWNER_ADMIN'
+  | 'MANAGER'
+  | 'CASHIER'
+  | 'STOREKEEPER'
+  | 'MPESA_AGENT'
+
+const ALL_ROLES: AppRole[] = ['OWNER_ADMIN', 'MANAGER', 'CASHIER', 'STOREKEEPER', 'MPESA_AGENT']
+
+/** Longest-prefix match. Detail routes such as /risiti/:id inherit the parent. */
+const ROUTE_ACCESS: { prefix: string; roles: AppRole[] }[] = [
+  { prefix: '/dashibodi', roles: ALL_ROLES },
+  { prefix: '/pos', roles: ['OWNER_ADMIN', 'MANAGER', 'CASHIER'] },
+  { prefix: '/bidhaa', roles: ['OWNER_ADMIN', 'MANAGER', 'STOREKEEPER'] },
+  { prefix: '/stock', roles: ['OWNER_ADMIN', 'MANAGER', 'STOREKEEPER'] },
+  { prefix: '/uhamisho', roles: ['OWNER_ADMIN', 'MANAGER', 'STOREKEEPER'] },
+  { prefix: '/risiti', roles: ['OWNER_ADMIN', 'MANAGER', 'CASHIER'] },
+  { prefix: '/mpesa', roles: ['OWNER_ADMIN', 'MANAGER', 'MPESA_AGENT'] },
+  { prefix: '/matumizi', roles: ['OWNER_ADMIN', 'MANAGER'] },
+  { prefix: '/wateja', roles: ['OWNER_ADMIN', 'MANAGER', 'CASHIER'] },
+  { prefix: '/wauzaji', roles: ['OWNER_ADMIN', 'MANAGER'] },
+  { prefix: '/matawi', roles: ['OWNER_ADMIN', 'MANAGER'] },
+  { prefix: '/wafanyakazi', roles: ['OWNER_ADMIN'] },
+  { prefix: '/ripoti', roles: ['OWNER_ADMIN', 'MANAGER'] },
+  { prefix: '/ukaguzi', roles: ['OWNER_ADMIN'] },
+  { prefix: '/arifa', roles: ALL_ROLES },
+  { prefix: '/mipangilio', roles: ['OWNER_ADMIN', 'MANAGER'] },
+  { prefix: '/onboarding', roles: ['OWNER_ADMIN'] },
+]
+
+/** Where each role starts work after a successful login. */
+export function homeForRole(role?: string | null): string {
+  switch (role) {
+    case 'CASHIER':
+      return '/pos'
+    case 'STOREKEEPER':
+      return '/stock'
+    case 'MPESA_AGENT':
+      return '/mpesa'
+    default:
+      return '/dashibodi'
+  }
+}
+
+export function canAccessPath(role: string | null | undefined, pathname: string): boolean {
+  if (!role) return pathname === '/onboarding' || pathname === '/dashibodi'
+  const match = ROUTE_ACCESS
+    .filter(route => pathname === route.prefix || pathname.startsWith(route.prefix + '/'))
+    .sort((a, b) => b.prefix.length - a.prefix.length)[0]
+  if (!match) return role === 'OWNER_ADMIN'
+  return match.roles.includes(role as AppRole)
+}
