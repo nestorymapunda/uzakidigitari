@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { BrandMark } from '../../components/BrandMark'
 
 const SLIDES = [
-  { src: '/auth/auth-slide-pos.jpg', label: 'Mauzo' },
-  { src: '/auth/auth-slide-stock.jpg', label: 'Stock' },
-  { src: '/auth/auth-slide-monitor.jpg', label: 'Matawi' },
+  { src: '/auth/auth-slide-pos.svg', label: 'Mauzo' },
+  { src: '/auth/auth-slide-stock.svg', label: 'Stock' },
+  { src: '/auth/auth-slide-monitor.svg', label: 'Matawi' },
 ]
 
 const BRAND = 'UZA KIDIGITALI'
