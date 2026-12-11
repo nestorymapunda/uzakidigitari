@@ -164,7 +164,7 @@ export function ReceiptDetailPage() {
               <div>
                 <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>{item.product_name}</div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                  {formatTZS(item.unit_price)} × {item.quantity}
+                  Idadi: {item.quantity} · {formatTZS(item.unit_price)}
                 </div>
               </div>
               <div style={{ fontWeight: 700, fontFamily: 'var(--font-heading)', fontSize: '0.9rem' }}>

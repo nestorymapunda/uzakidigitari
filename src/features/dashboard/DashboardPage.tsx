@@ -147,18 +147,13 @@ export function DashboardPage() {
       .not('products', 'is', null)
 
     const items: LowStockItem[] = (data ?? [])
-      .filter((item: any) => {
-        const reorder = item.products?.reorder_level ?? 0
-        return reorder > 0 && item.quantity_on_hand <= reorder
-      })
+      .filter((item: any) => Number(item.quantity_on_hand) < 3)
       .map((item: any) => ({
         product_name: item.products.name,
         quantity_on_hand: item.quantity_on_hand,
         reorder_level: item.products.reorder_level,
         branch_name: item.branches?.name ?? '',
       }))
-      .slice(0, 5)
-
     setLowStock(items)
   }
 
@@ -276,7 +271,7 @@ export function DashboardPage() {
               <div key={i} className="list-row">
                 <div>
                   <div style={{ fontWeight: 650, fontSize: '0.875rem' }}>{item.product_name}</div>
-                  <div className="text-xs text-muted">Kiwango cha chini: {item.reorder_level}</div>
+                  <div className="text-xs text-muted">Chini ya 3</div>
                 </div>
                 <span className={`badge ${item.quantity_on_hand <= 0 ? 'badge-danger' : 'badge-warning'}`}>
                   {item.quantity_on_hand <= 0 ? 'Imeisha' : `Baki: ${item.quantity_on_hand}`}

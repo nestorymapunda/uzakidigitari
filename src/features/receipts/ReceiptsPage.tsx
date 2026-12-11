@@ -23,7 +23,7 @@ export function ReceiptsPage() {
     setLoading(true)
     let q = supabase
       .from('receipts')
-      .select('*, branch:branches(name), customer:customers(name)')
+      .select('*, branch:branches(name), customer:customers(name), items:receipt_items(product_name, quantity)')
       .eq('business_id', activeBusiness!.id)
       .order('created_at', { ascending: false })
       .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
@@ -74,6 +74,7 @@ export function ReceiptsPage() {
               <th>Tarehe</th>
               <th>Tawi</th>
               <th>Mteja</th>
+              <th>Bidhaa</th>
               <th>Njia ya Malipo</th>
               <th>Jumla</th>
               <th>Hali</th>
@@ -84,14 +85,14 @@ export function ReceiptsPage() {
             {loading ? (
               [...Array(6)].map((_, i) => (
                 <tr key={i}>
-                  {[...Array(8)].map((_, j) => (
+                  {[...Array(9)].map((_, j) => (
                     <td key={j}><div className="skeleton skeleton-text" /></td>
                   ))}
                 </tr>
               ))
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={9}>
                   <div className="empty-state" style={{ padding: '40px 0' }}>
                     <div className="empty-state-icon"><FileText size={28} /></div>
                     <h3>Hakuna risiti</h3>
@@ -105,6 +106,13 @@ export function ReceiptsPage() {
                 <td style={{ fontSize: '0.8125rem' }}>{formatDateTime(r.created_at)}</td>
                 <td style={{ fontSize: '0.8125rem' }}>{(r as any).branch?.name ?? '—'}</td>
                 <td style={{ fontSize: '0.8125rem' }}>{(r as any).customer?.name ?? <span style={{ color: 'var(--color-text-muted)' }}>Mgeni</span>}</td>
+                <td style={{ fontSize: '0.8125rem', maxWidth: 220 }}>
+                  {((r as any).items ?? []).length === 0
+                    ? '—'
+                    : (r as any).items.map((item: { product_name: string; quantity: number }) =>
+                        `${item.product_name} · ${item.quantity}`
+                      ).join(', ')}
+                </td>
                 <td><span className="badge badge-info">{PAYMENT_METHOD_LABELS[r.payment_method]}</span></td>
                 <td style={{ fontWeight: 700, fontFamily: 'var(--font-heading)' }}>{formatTZS(r.total)}</td>
                 <td>

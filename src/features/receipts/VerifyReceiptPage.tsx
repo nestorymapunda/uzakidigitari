@@ -118,7 +118,7 @@ export function VerifyReceiptPage() {
                   <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: i < receipt.items.length - 1 ? '1px solid var(--color-border)' : 'none', fontSize: '0.8125rem' }}>
                     <div>
                       <div style={{ fontWeight: 600 }}>{item.product_name}</div>
-                      <div style={{ color: 'var(--color-text-muted)' }}>{formatTZS(item.unit_price)} × {item.quantity}</div>
+                      <div style={{ color: 'var(--color-text-muted)' }}>Idadi: {item.quantity} · {formatTZS(item.unit_price)}</div>
                     </div>
                     <div style={{ fontWeight: 700, fontFamily: 'var(--font-heading)' }}>{formatTZS(item.line_total)}</div>
                   </div>
