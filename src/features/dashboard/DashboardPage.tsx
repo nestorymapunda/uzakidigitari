@@ -1,0 +1,336 @@
+import { useEffect, useState } from 'react'
+import { useAuth } from '../../contexts/AuthContext'
+import { supabase } from '../../lib/supabase'
+import { formatTZS, formatDateTime, TRANSFER_STATUS_LABELS } from '../../lib/utils'
+import {
+  TrendingUp, Package, Smartphone, Wallet, ShoppingBag, ArrowUpRight,
+} from 'lucide-react'
+import { Link } from 'react-router-dom'
+import type { StockTransfer, Notification } from '../../lib/types'
+
+interface KPIs {
+  salesToday: number
+  profitToday: number
+  stockValue: number
+  mpesaBalance: number
+  expensesToday: number
+  cashBalance: number
+  lowStockCount: number
+  totalDebt: number
+}
+
+interface LowStockItem {
+  product_name: string
+  quantity_on_hand: number
+  reorder_level: number
+  branch_name: string
+}
+
+export function DashboardPage() {
+  const { activeBusiness, activeBranch } = useAuth()
+  const [kpis, setKpis] = useState<KPIs | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [lowStock, setLowStock] = useState<LowStockItem[]>([])
+  const [pendingTransfers, setPendingTransfers] = useState<StockTransfer[]>([])
+  const [notifications, setNotifications] = useState<Notification[]>([])
+
+  useEffect(() => {
+    if (activeBusiness && activeBranch) {
+      loadDashboard()
+    }
+  }, [activeBusiness?.id, activeBranch?.id])
+
+  async function loadDashboard() {
+    setLoading(true)
+    const bizId = activeBusiness!.id
+    const branchId = activeBranch!.id
+    const today = new Date().toISOString().split('T')[0]
+
+    await Promise.all([
+      loadKPIs(bizId, branchId, today),
+      loadLowStock(bizId, branchId),
+      loadPendingTransfers(bizId),
+      loadNotifications(bizId),
+    ])
+    setLoading(false)
+  }
+
+  async function loadKPIs(bizId: string, branchId: string, today: string) {
+    const { data: receipts } = await supabase
+      .from('receipts')
+      .select('total, subtotal, discount, status, created_at')
+      .eq('business_id', bizId)
+      .eq('branch_id', branchId)
+      .eq('status', 'COMPLETED')
+      .gte('created_at', today + 'T00:00:00')
+      .lte('created_at', today + 'T23:59:59')
+
+    const salesToday = receipts?.reduce((sum, r) => sum + Number(r.total), 0) ?? 0
+
+    const { data: receiptIds } = await supabase
+      .from('receipts')
+      .select('id')
+      .eq('business_id', bizId)
+      .eq('branch_id', branchId)
+      .eq('status', 'COMPLETED')
+      .gte('created_at', today + 'T00:00:00')
+
+    let costToday = 0
+    if (receiptIds && receiptIds.length > 0) {
+      const ids = receiptIds.map((r: any) => r.id)
+      const { data: items } = await supabase
+        .from('receipt_items')
+        .select('quantity, products(cost_price)')
+        .in('receipt_id', ids)
+      items?.forEach((item: any) => {
+        costToday += item.quantity * (item.products?.cost_price ?? 0)
+      })
+    }
+
+    const { data: inventory } = await supabase
+      .from('inventory')
+      .select('quantity_on_hand, products(cost_price)')
+      .eq('branch_id', branchId)
+    const stockValue = inventory?.reduce((sum: number, item: any) => {
+      return sum + item.quantity_on_hand * (item.products?.cost_price ?? 0)
+    }, 0) ?? 0
+
+    const { data: expenses } = await supabase
+      .from('expenses')
+      .select('amount')
+      .eq('branch_id', branchId)
+      .eq('expense_date', today)
+    const expensesToday = expenses?.reduce((sum, e) => sum + Number(e.amount), 0) ?? 0
+
+    const { data: mpesa } = await supabase
+      .from('mpesa_transactions')
+      .select('direction, amount')
+      .eq('branch_id', branchId)
+      .gte('created_at', today + 'T00:00:00')
+    const mpesaBalance = mpesa?.reduce((sum, t) => {
+      return sum + (t.direction === 'DEPOSIT' ? Number(t.amount) : -Number(t.amount))
+    }, 0) ?? 0
+
+    const { data: customers } = await supabase
+      .from('customers')
+      .select('outstanding_debt')
+      .eq('business_id', bizId)
+    const totalDebt = customers?.reduce((sum, c) => sum + Number(c.outstanding_debt), 0) ?? 0
+
+    setKpis({
+      salesToday,
+      profitToday: salesToday - costToday,
+      stockValue,
+      mpesaBalance,
+      expensesToday,
+      cashBalance: salesToday - expensesToday,
+      lowStockCount: 0,
+      totalDebt,
+    })
+  }
+
+  async function loadLowStock(_bizId: string, branchId: string) {
+    const { data } = await supabase
+      .from('inventory')
+      .select('quantity_on_hand, products(name, reorder_level), branches(name)')
+      .eq('branch_id', branchId)
+      .not('products', 'is', null)
+
+    const items: LowStockItem[] = (data ?? [])
+      .filter((item: any) => {
+        const reorder = item.products?.reorder_level ?? 0
+        return reorder > 0 && item.quantity_on_hand <= reorder
+      })
+      .map((item: any) => ({
+        product_name: item.products.name,
+        quantity_on_hand: item.quantity_on_hand,
+        reorder_level: item.products.reorder_level,
+        branch_name: item.branches?.name ?? '',
+      }))
+      .slice(0, 5)
+
+    setLowStock(items)
+  }
+
+  async function loadPendingTransfers(bizId: string) {
+    const { data } = await supabase
+      .from('stock_transfers')
+      .select('*, from_branch:branches!from_branch_id(name), to_branch:branches!to_branch_id(name)')
+      .eq('business_id', bizId)
+      .in('status', ['PENDING', 'APPROVED', 'IN_TRANSIT'])
+      .order('created_at', { ascending: false })
+      .limit(5)
+
+    setPendingTransfers((data as any) ?? [])
+  }
+
+  async function loadNotifications(bizId: string) {
+    const { data } = await supabase
+      .from('notifications')
+      .select('*')
+      .eq('business_id', bizId)
+      .eq('is_read', false)
+      .order('created_at', { ascending: false })
+      .limit(5)
+    setNotifications(data ?? [])
+  }
+
+  if (!activeBusiness || !activeBranch) {
+    return (
+      <div className="empty-state">
+        <div className="empty-state-icon"><Package size={28} /></div>
+        <h3>Hakuna biashara iliyochaguliwa</h3>
+        <p>Tafadhali chagua biashara na tawi ili kuona dashibodi</p>
+        <Link to="/onboarding" className="btn btn-primary">Unda Biashara →</Link>
+      </div>
+    )
+  }
+
+  const KpiCard = ({ icon: Icon, label, value, color }: any) => (
+    <div className="kpi-card" style={{ ['--kpi-tint' as any]: color + '22' }}>
+      <div className="flex items-center justify-between">
+        <div className="kpi-icon" style={{ background: color }}><Icon size={18} /></div>
+      </div>
+      <div>
+        <div className="kpi-label">{label}</div>
+        <div className="kpi-value" style={{ marginTop: 6 }}>
+          {loading ? <div className="skeleton skeleton-title" style={{ width: 120 }} /> : value}
+        </div>
+      </div>
+    </div>
+  )
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Dashibodi</h1>
+          <p className="page-subtitle">{activeBusiness.name} · {activeBranch.name}</p>
+        </div>
+        <Link to="/pos" className="btn btn-primary">
+          <ShoppingBag size={16} /> Anza Mauzo
+        </Link>
+      </div>
+
+      <div className="kpi-grid" style={{ marginBottom: 24 }}>
+        <KpiCard icon={TrendingUp} label="Mauzo Leo" value={formatTZS(kpis?.salesToday ?? 0)} color="#0A5C45" />
+        <KpiCard icon={TrendingUp} label="Faida Leo" value={formatTZS(kpis?.profitToday ?? 0)} color="#1D4ED8" />
+        <KpiCard icon={Package} label="Thamani ya Stock" value={formatTZS(kpis?.stockValue ?? 0)} color="#0F766E" />
+        <KpiCard icon={Smartphone} label="M-Pesa Leo" value={formatTZS(kpis?.mpesaBalance ?? 0)} color="#B86E2D" />
+        <KpiCard icon={Wallet} label="Matumizi Leo" value={formatTZS(kpis?.expensesToday ?? 0)} color="#B45309" />
+        <KpiCard icon={Wallet} label="Salio la Fedha" value={formatTZS(kpis?.cashBalance ?? 0)} color="#15803D" />
+      </div>
+
+      <div className="dash-grid">
+        <div className="card-panel">
+          <div className="card-panel-header">
+            <h2 style={{ fontSize: '0.95rem' }}>Bidhaa Zinazokaribia Kuisha</h2>
+            <Link to="/stock" className="btn btn-ghost btn-sm">
+              Tazama <ArrowUpRight size={14} />
+            </Link>
+          </div>
+          <div className="card-panel-body">
+            {loading ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {[1, 2, 3].map(i => <div key={i} className="skeleton skeleton-text" />)}
+              </div>
+            ) : lowStock.length === 0 ? (
+              <div className="text-sm text-muted" style={{ textAlign: 'center', padding: '20px 0' }}>
+                Stock ipo vizuri kwenye tawi hili
+              </div>
+            ) : lowStock.map((item, i) => (
+              <div key={i} className="list-row">
+                <div>
+                  <div style={{ fontWeight: 650, fontSize: '0.875rem' }}>{item.product_name}</div>
+                  <div className="text-xs text-muted">Kiwango cha chini: {item.reorder_level}</div>
+                </div>
+                <span className={`badge ${item.quantity_on_hand <= 0 ? 'badge-danger' : 'badge-warning'}`}>
+                  {item.quantity_on_hand <= 0 ? 'Imeisha' : `Baki: ${item.quantity_on_hand}`}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card-panel">
+          <div className="card-panel-header">
+            <h2 style={{ fontSize: '0.95rem' }}>Uhamisho wa Bidhaa</h2>
+            <Link to="/uhamisho" className="btn btn-ghost btn-sm">
+              Tazama <ArrowUpRight size={14} />
+            </Link>
+          </div>
+          <div className="card-panel-body">
+            {loading ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {[1, 2, 3].map(i => <div key={i} className="skeleton skeleton-text" />)}
+              </div>
+            ) : pendingTransfers.length === 0 ? (
+              <div className="text-sm text-muted" style={{ textAlign: 'center', padding: '20px 0' }}>
+                Hakuna uhamisho unaoendelea
+              </div>
+            ) : pendingTransfers.map((t: any) => (
+              <Link key={t.id} to={`/uhamisho/${t.id}`} className="list-row">
+                <div>
+                  <div style={{ fontWeight: 650, fontSize: '0.875rem' }}>
+                    {t.from_branch?.name} → {t.to_branch?.name}
+                  </div>
+                  <div className="text-xs text-muted">{t.reason}</div>
+                </div>
+                <span className={`badge status-${t.status}`}>{TRANSFER_STATUS_LABELS[t.status]}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="card-panel">
+          <div className="card-panel-header">
+            <h2 style={{ fontSize: '0.95rem' }}>Arifa Mpya</h2>
+            <Link to="/arifa" className="btn btn-ghost btn-sm">
+              Tazama <ArrowUpRight size={14} />
+            </Link>
+          </div>
+          <div className="card-panel-body">
+            {notifications.length === 0 ? (
+              <div className="text-sm text-muted" style={{ textAlign: 'center', padding: '20px 0' }}>
+                Hakuna arifa mpya
+              </div>
+            ) : notifications.map(n => (
+              <div key={n.id} className="list-row" style={{ justifyContent: 'flex-start', gap: 12 }}>
+                <div style={{
+                  width: 8, height: 8, background: 'var(--color-brand)', borderRadius: '50%',
+                  flexShrink: 0, marginTop: 4,
+                }} />
+                <div>
+                  <div style={{ fontSize: '0.875rem' }}>{n.message}</div>
+                  <div className="text-xs text-muted">{formatDateTime(n.created_at)}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card-panel">
+          <div className="card-panel-header">
+            <h2 style={{ fontSize: '0.95rem' }}>Vitendo vya Haraka</h2>
+          </div>
+          <div className="card-panel-body">
+            <div className="quick-actions">
+              {[
+                { label: 'Anza Mauzo', path: '/pos' },
+                { label: 'Ongeza Bidhaa', path: '/bidhaa' },
+                { label: 'Hamisha Bidhaa', path: '/uhamisho' },
+                { label: 'Hesabu M-Pesa', path: '/mpesa' },
+                { label: 'Ripoti', path: '/ripoti' },
+                { label: 'Wateja', path: '/wateja' },
+              ].map(action => (
+                <Link key={action.path} to={action.path} className="quick-action">
+                  {action.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
