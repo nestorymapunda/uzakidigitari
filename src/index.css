@@ -1780,3 +1780,90 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 .kpi-card:nth-child(4) { animation-delay: 0.14s; }
 .kpi-card:nth-child(5) { animation-delay: 0.18s; }
 .kpi-card:nth-child(6) { animation-delay: 0.22s; }
+
+.text-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-brand);
+  font-weight: 700;
+  cursor: pointer;
+  font: inherit;
+}
+
+.auth-copy {
+  text-align: center;
+  margin-top: 22px;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.idle-banner {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 80;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #10261d;
+  color: #fff;
+  box-shadow: 0 16px 40px rgba(12, 18, 34, 0.28);
+  font-size: 0.92rem;
+}
+
+.idle-stay {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #f0c27a;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.dash-sales-actions,
+.sales-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+  margin-bottom: 18px;
+}
+
+.sales-filter label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.sales-total {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+}
+
+.sales-total span {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.sales-total strong {
+  font-size: 1.15rem;
+  color: var(--color-brand);
+}
+
+.sales-range-panel {
+  padding: 16px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 720px) {
+  .sales-total { margin-left: 0; width: 100%; }
+}

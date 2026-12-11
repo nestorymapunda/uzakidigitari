@@ -15,14 +15,24 @@ interface SaleRow {
   receipt_number: string
 }
 
+function dayStart(date: string) {
+  return new Date(`${date}T00:00:00`).toISOString()
+}
+
+function dayEnd(date: string) {
+  return new Date(`${date}T23:59:59.999`).toISOString()
+}
+
 export function SalesPage() {
   const { activeBusiness, activeBranch } = useAuth()
   const [rows, setRows] = useState<SaleRow[]>([])
   const [loading, setLoading] = useState(true)
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
 
   useEffect(() => {
     if (activeBusiness) loadSales()
-  }, [activeBusiness?.id, activeBranch?.id])
+  }, [activeBusiness?.id, activeBranch?.id, fromDate, toDate])
 
   async function loadSales() {
     setLoading(true)
@@ -32,9 +42,11 @@ export function SalesPage() {
       .eq('business_id', activeBusiness!.id)
       .eq('status', 'COMPLETED')
       .order('created_at', { ascending: false })
-      .limit(150)
+      .limit(2000)
 
     if (activeBranch) query = query.eq('branch_id', activeBranch.id)
+    if (fromDate) query = query.gte('created_at', dayStart(fromDate))
+    if (toDate) query = query.lte('created_at', dayEnd(toDate))
 
     const { data, error } = await query
     if (error) console.error(error)
@@ -56,12 +68,33 @@ export function SalesPage() {
     setLoading(false)
   }
 
+  const total = rows.reduce((sum, row) => sum + Number(row.line_total || 0), 0)
+  const filtered = Boolean(fromDate || toDate)
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">Mauzo</h1>
           <p className="page-subtitle">Bidhaa zote zilizouzwa, moja kwa moja kutoka kwenye risiti</p>
+        </div>
+      </div>
+
+      <div className="sales-filter">
+        <label>
+          Kuanzia
+          <input className="form-control" type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} />
+        </label>
+        <label>
+          Hadi
+          <input className="form-control" type="date" value={toDate} onChange={e => setToDate(e.target.value)} />
+        </label>
+        <button type="button" className="btn btn-secondary" onClick={() => { setFromDate(''); setToDate('') }}>
+          Zote
+        </button>
+        <div className="sales-total">
+          <span>{filtered ? 'Jumla ya mauzo yaliyochujwa' : 'Jumla ya mauzo yote'}</span>
+          <strong>{loading ? '...' : formatTZS(total)}</strong>
         </div>
       </div>
 
