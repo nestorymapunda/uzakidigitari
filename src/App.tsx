@@ -14,6 +14,7 @@ import { OnboardingPage } from './features/auth/pages/OnboardingPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { ProductsPage } from './features/products/ProductsPage'
 import { InventoryPage } from './features/inventory/InventoryPage'
+import { SalesPage } from './features/sales/SalesPage'
 import { TransfersPage } from './features/transfers/TransfersPage'
 import { TransferDetailPage } from './features/transfers/TransferDetailPage'
 import { PosPage } from './features/pos/PosPage'
@@ -63,6 +64,7 @@ export default function App() {
               <Route path="/dashibodi" element={<DashboardPage />} />
               <Route path="/bidhaa" element={<ProductsPage />} />
               <Route path="/stock" element={<InventoryPage />} />
+              <Route path="/mauzo" element={<SalesPage />} />
               <Route path="/uhamisho" element={<TransfersPage />} />
               <Route path="/uhamisho/:id" element={<TransferDetailPage />} />
               <Route path="/pos" element={<PosPage />} />

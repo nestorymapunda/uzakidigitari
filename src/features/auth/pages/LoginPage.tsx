@@ -9,7 +9,6 @@ import { AuthShowcase } from '../AuthShowcase'
 
 interface LoginForm {
   account: string
-  business_code: string
   password: string
 }
 
@@ -84,18 +83,10 @@ export function LoginPage() {
 
   async function onSubmit(data: LoginForm) {
     const account = data.account.trim()
-    const businessCode = data.business_code.trim()
     const isEmail = account.includes('@')
     const accountKey = account.toLowerCase()
 
     if (loginIsLocked(accountKey)) return
-
-    if (!isEmail && businessCode.length !== 8) {
-      if (!recordLoginFailure(accountKey)) {
-        toast.error('Mfanyakazi: weka nambari ya biashara yenye herufi 8')
-      }
-      return
-    }
 
     setLoading(true)
     try {
@@ -104,7 +95,7 @@ export function LoginPage() {
       if (!isEmail) {
         const { data: emailData, error: resolveErr } = await supabase.rpc('fn_resolve_employee_email', {
           p_username: account.toLowerCase(),
-          p_business_identifier: businessCode.toLowerCase(),
+          p_business_identifier: '',
         })
         if (resolveErr) throw new Error('Hitilafu ya uthibitisho: ' + resolveErr.message)
         email = emailData as string
@@ -166,16 +157,6 @@ export function LoginPage() {
                 {...register('account', { required: 'Akaunti inahitajika' })}
               />
               {errors.account && <span className="form-error">{errors.account.message}</span>}
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Nambari ya biashara</label>
-              <input
-                className="form-control"
-                type="text"
-                autoCapitalize="none"
-                {...register('business_code')}
-              />
             </div>
 
             <div className="form-group">

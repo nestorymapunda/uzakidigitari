@@ -16,6 +16,7 @@ const NAV_ITEMS = [
   { section: 'Bidhaa & Stock' },
   { label: 'Bidhaa', path: '/bidhaa', icon: Package, roles: ['OWNER_ADMIN','MANAGER','STOREKEEPER'] },
   { label: 'Stock', path: '/stock', icon: Boxes, roles: ['OWNER_ADMIN','MANAGER','STOREKEEPER'] },
+  { label: 'Mauzo', path: '/mauzo', icon: ShoppingCart, roles: ['OWNER_ADMIN','MANAGER','CASHIER','STOREKEEPER'] },
   { label: 'Uhamisho', path: '/uhamisho', icon: ArrowLeftRight, roles: ['OWNER_ADMIN','MANAGER','STOREKEEPER'] },
   { section: 'Fedha' },
   { label: 'Risiti', path: '/risiti', icon: Receipt, roles: ['OWNER_ADMIN','MANAGER','CASHIER'] },
