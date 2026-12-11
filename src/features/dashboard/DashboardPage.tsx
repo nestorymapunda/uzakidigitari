@@ -26,8 +26,18 @@ interface LowStockItem {
   branch_name: string
 }
 
+const QUICK_ACTIONS = [
+  { label: 'Anza Mauzo', path: '/pos' },
+  { label: 'Ongeza Bidhaa', path: '/bidhaa' },
+  { label: 'Hamisha Bidhaa', path: '/uhamisho' },
+  { label: 'Hesabu M-Pesa', path: '/mpesa' },
+  { label: 'Ripoti', path: '/ripoti' },
+  { label: 'Wateja', path: '/wateja' },
+]
+
 export function DashboardPage() {
   const { activeBusiness, activeBranch } = useAuth()
+  const [quickOpen, setQuickOpen] = useState(false)
   const [kpis, setKpis] = useState<KPIs | null>(null)
   const [loading, setLoading] = useState(true)
   const [lowStock, setLowStock] = useState<LowStockItem[]>([])
@@ -207,9 +217,33 @@ export function DashboardPage() {
           <h1 className="page-title">Dashibodi</h1>
           <p className="page-subtitle">{activeBusiness.name} · {activeBranch.name}</p>
         </div>
-        <Link to="/pos" className="btn btn-primary">
-          <ShoppingBag size={16} /> Anza Mauzo
-        </Link>
+        <div className="dash-header-actions">
+          <Link to="/pos" className="btn btn-primary">
+            <ShoppingBag size={16} /> Anza Mauzo
+          </Link>
+          <div className="quick-menu">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              aria-expanded={quickOpen}
+              onClick={() => setQuickOpen(open => !open)}
+            >
+              Vitendo
+            </button>
+            {quickOpen && (
+              <>
+                <button type="button" className="quick-menu-backdrop" aria-label="Funga vitendo" onClick={() => setQuickOpen(false)} />
+                <div className="quick-menu-panel">
+                  {QUICK_ACTIONS.map(action => (
+                    <Link key={action.path} to={action.path} className="quick-action" onClick={() => setQuickOpen(false)}>
+                      {action.label}
+                    </Link>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="kpi-grid" style={{ marginBottom: 24 }}>
@@ -309,27 +343,6 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="card-panel">
-          <div className="card-panel-header">
-            <h2 style={{ fontSize: '0.95rem' }}>Vitendo vya Haraka</h2>
-          </div>
-          <div className="card-panel-body">
-            <div className="quick-actions">
-              {[
-                { label: 'Anza Mauzo', path: '/pos' },
-                { label: 'Ongeza Bidhaa', path: '/bidhaa' },
-                { label: 'Hamisha Bidhaa', path: '/uhamisho' },
-                { label: 'Hesabu M-Pesa', path: '/mpesa' },
-                { label: 'Ripoti', path: '/ripoti' },
-                { label: 'Wateja', path: '/wateja' },
-              ].map(action => (
-                <Link key={action.path} to={action.path} className="quick-action">
-                  {action.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
       </div>
     </div>
   )
