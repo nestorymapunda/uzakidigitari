@@ -64,23 +64,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!user) return
     const idleMs = 2 * 60 * 1000
-    let timer = window.setTimeout(expire, idleMs)
-
-    function expire() {
+    let lastActivity = Date.now()
+    const markActive = () => { lastActivity = Date.now() }
+    const events = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'touchmove', 'wheel', 'scroll', 'click'] as const
+    for (const event of events) {
+      document.addEventListener(event, markActive, { capture: true, passive: true })
+    }
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActivity < idleMs) return
       void supabase.auth.signOut()
       localStorage.removeItem('uza_active_business')
-    }
-
-    function bump() {
-      window.clearTimeout(timer)
-      timer = window.setTimeout(expire, idleMs)
-    }
-
-    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove'] as const
-    for (const event of events) window.addEventListener(event, bump, { passive: true })
+    }, 15000)
     return () => {
-      window.clearTimeout(timer)
-      for (const event of events) window.removeEventListener(event, bump)
+      window.clearInterval(timer)
+      for (const event of events) document.removeEventListener(event, markActive, { capture: true })
     }
   }, [user?.id])
 
