@@ -1,0 +1,360 @@
+import { useEffect, useState } from 'react'
+import { useAuth } from '../../contexts/AuthContext'
+import { supabase } from '../../lib/supabase'
+import { formatTZS, formatDate, formatDateTime } from '../../lib/utils'
+import { Plus, Smartphone, RefreshCw, X, TrendingUp, TrendingDown } from 'lucide-react'
+import { useForm } from 'react-hook-form'
+import toast from 'react-hot-toast'
+import type { MpesaTransaction, TillReconciliation } from '../../lib/types'
+
+interface TxnForm {
+  direction: 'DEPOSIT' | 'WITHDRAWAL'
+  amount: number
+  customer_phone: string
+  reference: string
+}
+
+interface ReconcileForm {
+  cash_amount: number
+  float_amount: number
+  vouchers_amount: number
+  other_amount: number
+  commission: number
+  notes: string
+}
+
+export function MpesaPage() {
+  const { activeBusiness, activeBranch, user } = useAuth()
+  const [transactions, setTransactions] = useState<MpesaTransaction[]>([])
+  const [reconciliations, setReconciliations] = useState<TillReconciliation[]>([])
+  const [loading, setLoading] = useState(true)
+  const [txnModal, setTxnModal] = useState(false)
+  const [reconcileModal, setReconcileModal] = useState(false)
+  const [activeTab, setActiveTab] = useState<'txns' | 'reconcile'>('txns')
+
+  const txnForm = useForm<TxnForm>({ defaultValues: { direction: 'DEPOSIT', amount: 0 } })
+  const recForm = useForm<ReconcileForm>({ defaultValues: { cash_amount: 0, float_amount: 0, vouchers_amount: 0, other_amount: 0, commission: 0 } })
+
+  const today = new Date().toISOString().split('T')[0]
+
+  useEffect(() => {
+    if (activeBusiness && activeBranch) loadData()
+  }, [activeBusiness?.id, activeBranch?.id])
+
+  async function loadData() {
+    setLoading(true)
+    const [txns, recs] = await Promise.all([
+      supabase.from('mpesa_transactions')
+        .select('*')
+        .eq('branch_id', activeBranch!.id)
+        .order('created_at', { ascending: false })
+        .limit(50),
+      supabase.from('till_reconciliations')
+        .select('*')
+        .eq('branch_id', activeBranch!.id)
+        .order('business_date', { ascending: false })
+        .limit(30),
+    ])
+    setTransactions(txns.data ?? [])
+    setReconciliations(recs.data ?? [])
+    setLoading(false)
+  }
+
+  async function submitTxn(data: TxnForm) {
+    const { error } = await supabase.from('mpesa_transactions').insert({
+      business_id: activeBusiness!.id,
+      branch_id: activeBranch!.id,
+      direction: data.direction,
+      amount: data.amount,
+      customer_phone: data.customer_phone || null,
+      reference: data.reference || null,
+      handled_by: user!.id,
+    })
+    if (error) { toast.error('Hitilafu imetokea'); return }
+    toast.success(`Muamala wa ${data.direction === 'DEPOSIT' ? 'kuweka' : 'kutoa'} umerekodiwa`)
+    setTxnModal(false)
+    txnForm.reset()
+    loadData()
+  }
+
+  async function submitReconcile(data: ReconcileForm) {
+    const existing = reconciliations.find(r => r.business_date === today)
+    if (existing) {
+      const { error } = await supabase.from('till_reconciliations')
+        .update({ ...data, reconciled_by: user!.id })
+        .eq('id', existing.id)
+      if (error) { toast.error('Hitilafu imetokea'); return }
+    } else {
+      const { error } = await supabase.from('till_reconciliations').insert({
+        business_id: activeBusiness!.id,
+        branch_id: activeBranch!.id,
+        reconciled_by: user!.id,
+        business_date: today,
+        ...data,
+      })
+      if (error) { toast.error('Hitilafu imetokea'); return }
+    }
+    toast.success('Hesabu ya siku imehifadhiwa')
+    setReconcileModal(false)
+    recForm.reset()
+    loadData()
+  }
+
+  const todayDeposits = transactions.filter(t => t.created_at.startsWith(today) && t.direction === 'DEPOSIT').reduce((s, t) => s + Number(t.amount), 0)
+  const todayWithdrawals = transactions.filter(t => t.created_at.startsWith(today) && t.direction === 'WITHDRAWAL').reduce((s, t) => s + Number(t.amount), 0)
+  const todayBalance = todayDeposits - todayWithdrawals
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">M-Pesa</h1>
+          <p className="page-subtitle">{activeBranch?.name} · Leo: {formatDate(today)}</p>
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-secondary" onClick={() => setReconcileModal(true)}>
+            <RefreshCw size={15} /> Hesabu ya Siku
+          </button>
+          <button className="btn btn-primary" onClick={() => setTxnModal(true)}>
+            <Plus size={15} /> Ongeza Muamala
+          </button>
+        </div>
+      </div>
+
+      {/* Notice */}
+      <div style={{
+        background: '#FFF7ED', border: '1.5px solid #F59E0B', borderRadius: 'var(--radius-md)',
+        padding: '10px 16px', marginBottom: 20, fontSize: '0.8125rem', color: '#92400E',
+        display: 'flex', alignItems: 'center', gap: 8,
+      }}>
+        <Smartphone size={16} />
+        Moduli hii ni kwa ajili ya kurekodi — haijaunganishwa moja kwa moja na Vodacom M-Pesa bado.
+      </div>
+
+      {/* KPI Row */}
+      <div className="kpi-grid" style={{ marginBottom: 24 }}>
+        <div className="kpi-card">
+          <div className="kpi-icon" style={{ background: '#0A5C45' }}><TrendingDown size={18} /></div>
+          <div className="kpi-label">Ziliwekwa Leo</div>
+          <div className="kpi-value">{formatTZS(todayDeposits)}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-icon" style={{ background: '#DC2626' }}><TrendingUp size={18} /></div>
+          <div className="kpi-label">Ziliotolewa Leo</div>
+          <div className="kpi-value">{formatTZS(todayWithdrawals)}</div>
+        </div>
+        <div className="kpi-card">
+          <div className="kpi-icon" style={{ background: '#2563EB' }}><Smartphone size={18} /></div>
+          <div className="kpi-label">Salio la Leo</div>
+          <div className="kpi-value" style={{ color: todayBalance >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
+            {formatTZS(todayBalance)}
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div style={{ display: 'flex', gap: 4, marginBottom: 16 }}>
+        {[{ key: 'txns', label: 'Miamala' }, { key: 'reconcile', label: 'Hesabu za Siku' }].map(tab => (
+          <button key={tab.key} className={`btn ${activeTab === tab.key ? 'btn-primary' : 'btn-secondary'}`}
+            onClick={() => setActiveTab(tab.key as any)}>
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'txns' && (
+        <div className="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Tarehe</th>
+                <th>Aina</th>
+                <th>Kiasi</th>
+                <th>Simu ya Mteja</th>
+                <th>Marejeo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                [...Array(5)].map((_, i) => (
+                  <tr key={i}>{[...Array(5)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
+                ))
+              ) : transactions.length === 0 ? (
+                <tr>
+                  <td colSpan={5}>
+                    <div className="empty-state" style={{ padding: '32px 0' }}>
+                      <div className="empty-state-icon"><Smartphone size={28} /></div>
+                      <h3>Hakuna miamala bado</h3>
+                    </div>
+                  </td>
+                </tr>
+              ) : transactions.map(t => (
+                <tr key={t.id}>
+                  <td style={{ fontSize: '0.8125rem' }}>{formatDateTime(t.created_at)}</td>
+                  <td>
+                    <span className={`badge ${t.direction === 'DEPOSIT' ? 'badge-success' : 'badge-danger'}`}>
+                      {t.direction === 'DEPOSIT' ? '↓ Kuweka' : '↑ Kutoa'}
+                    </span>
+                  </td>
+                  <td style={{ fontWeight: 700, fontFamily: 'var(--font-heading)', color: t.direction === 'DEPOSIT' ? 'var(--color-success)' : 'var(--color-danger)' }}>
+                    {t.direction === 'DEPOSIT' ? '+' : '-'}{formatTZS(t.amount)}
+                  </td>
+                  <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem' }}>{t.customer_phone ?? '—'}</td>
+                  <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem' }}>{t.reference ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {activeTab === 'reconcile' && (
+        <div className="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Tarehe</th>
+                <th>Taslimu</th>
+                <th>Float</th>
+                <th>Vocha</th>
+                <th>Nyingine</th>
+                <th>Jumla ya Till</th>
+                <th>Kamisheni</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                [...Array(4)].map((_, i) => (
+                  <tr key={i}>{[...Array(7)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
+                ))
+              ) : reconciliations.length === 0 ? (
+                <tr>
+                  <td colSpan={7}>
+                    <div className="empty-state" style={{ padding: '32px 0' }}>
+                      <h3>Hakuna hesabu za siku bado</h3>
+                      <p>Bonyeza "Hesabu ya Siku" kuanza</p>
+                    </div>
+                  </td>
+                </tr>
+              ) : reconciliations.map(r => (
+                <tr key={r.id}>
+                  <td style={{ fontWeight: 600 }}>{formatDate(r.business_date)}</td>
+                  <td>{formatTZS(r.cash_amount)}</td>
+                  <td>{formatTZS(r.float_amount)}</td>
+                  <td>{formatTZS(r.vouchers_amount)}</td>
+                  <td>{formatTZS(r.other_amount)}</td>
+                  <td style={{ fontWeight: 700, fontFamily: 'var(--font-heading)' }}>{formatTZS(r.till_total)}</td>
+                  <td style={{ color: 'var(--color-success)' }}>{formatTZS(r.commission)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Add Transaction Modal */}
+      {txnModal && (
+        <div className="modal-overlay">
+          <div className="modal" style={{ maxWidth: 420 }}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: '1.125rem' }}>Ongeza Muamala wa M-Pesa</h2>
+              <button className="btn btn-ghost btn-icon" onClick={() => setTxnModal(false)}><X size={20} /></button>
+            </div>
+            <form onSubmit={txnForm.handleSubmit(submitTxn)}>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div className="form-group">
+                  <label className="form-label">Aina ya Muamala</label>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    {(['DEPOSIT', 'WITHDRAWAL'] as const).map(d => (
+                      <button key={d} type="button"
+                        onClick={() => txnForm.setValue('direction', d)}
+                        style={{
+                          flex: 1, padding: '10px', borderRadius: 'var(--radius-md)', fontWeight: 600,
+                          cursor: 'pointer', border: txnForm.watch('direction') === d ? '2px solid var(--color-brand)' : '1.5px solid var(--color-border)',
+                          background: txnForm.watch('direction') === d ? 'var(--color-brand-alpha)' : 'var(--color-bg)',
+                          color: txnForm.watch('direction') === d ? 'var(--color-brand)' : 'var(--color-text)',
+                        }}>
+                        {d === 'DEPOSIT' ? '↓ Kuweka' : '↑ Kutoa'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Kiasi (TZS) *</label>
+                  <input className="form-control" type="number" min={1} step="any"
+                    {...txnForm.register('amount', { required: true, valueAsNumber: true, min: 1 })} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Namba ya Simu ya Mteja</label>
+                  <input className="form-control" placeholder="+255 7XX XXX XXX" {...txnForm.register('customer_phone')} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Nambari ya Marejeo</label>
+                  <input className="form-control" placeholder="Mfano: FGH7890XYZ" {...txnForm.register('reference')} />
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setTxnModal(false)}>Ghairi</button>
+                <button type="submit" className="btn btn-primary" disabled={txnForm.formState.isSubmitting}>
+                  {txnForm.formState.isSubmitting ? 'Inahifadhi...' : 'Hifadhi Muamala'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reconcile Modal */}
+      {reconcileModal && (
+        <div className="modal-overlay">
+          <div className="modal" style={{ maxWidth: 440 }}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: '1.125rem' }}>Hesabu ya Siku — {formatDate(today)}</h2>
+              <button className="btn btn-ghost btn-icon" onClick={() => setReconcileModal(false)}><X size={20} /></button>
+            </div>
+            <form onSubmit={recForm.handleSubmit(submitReconcile)}>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {[
+                  { name: 'cash_amount', label: 'Taslimu (TZS)' },
+                  { name: 'float_amount', label: 'Float (TZS)' },
+                  { name: 'vouchers_amount', label: 'Vocha (TZS)' },
+                  { name: 'other_amount', label: 'Nyingine (TZS)' },
+                  { name: 'commission', label: 'Kamisheni (TZS)' },
+                ].map(f => (
+                  <div className="form-group" key={f.name}>
+                    <label className="form-label">{f.label}</label>
+                    <input className="form-control" type="number" min={0} step="any"
+                      {...recForm.register(f.name as any, { valueAsNumber: true })} />
+                  </div>
+                ))}
+                <div className="form-group">
+                  <label className="form-label">Maelezo (hiari)</label>
+                  <textarea className="form-control" rows={2} {...recForm.register('notes')} />
+                </div>
+                <div style={{ background: 'var(--color-bg)', borderRadius: 8, padding: 12, fontSize: '0.875rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
+                    <span>Jumla ya Till:</span>
+                    <span style={{ color: 'var(--color-brand)' }}>
+                      {formatTZS(
+                        (recForm.watch('cash_amount') || 0) +
+                        (recForm.watch('float_amount') || 0) +
+                        (recForm.watch('vouchers_amount') || 0) +
+                        (recForm.watch('other_amount') || 0)
+                      )}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={() => setReconcileModal(false)}>Ghairi</button>
+                <button type="submit" className="btn btn-primary" disabled={recForm.formState.isSubmitting}>
+                  {recForm.formState.isSubmitting ? 'Inahifadhi...' : 'Hifadhi Hesabu'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
