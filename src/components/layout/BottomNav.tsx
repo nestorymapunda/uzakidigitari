@@ -1,0 +1,76 @@
+import { NavLink } from 'react-router-dom'
+import { LayoutDashboard, ShoppingCart, Package, ArrowLeftRight, MoreHorizontal } from 'lucide-react'
+import { useState } from 'react'
+
+const MAIN_ITEMS = [
+  { label: 'Dashibodi', path: '/dashibodi', icon: LayoutDashboard },
+  { label: 'POS', path: '/pos', icon: ShoppingCart },
+  { label: 'Bidhaa', path: '/bidhaa', icon: Package },
+  { label: 'Uhamisho', path: '/uhamisho', icon: ArrowLeftRight },
+]
+
+const MORE_ITEMS = [
+  { label: 'Risiti', path: '/risiti' },
+  { label: 'M-Pesa', path: '/mpesa' },
+  { label: 'Wateja', path: '/wateja' },
+  { label: 'Wauzaji', path: '/wauzaji' },
+  { label: 'Matumizi', path: '/matumizi' },
+  { label: 'Wafanyakazi', path: '/wafanyakazi' },
+  { label: 'Ripoti', path: '/ripoti' },
+  { label: 'Arifa', path: '/arifa' },
+  { label: 'Matawi', path: '/matawi' },
+  { label: 'Mipangilio', path: '/mipangilio' },
+]
+
+export function BottomNav() {
+  const [moreOpen, setMoreOpen] = useState(false)
+
+  return (
+    <>
+      {moreOpen && (
+        <div
+          style={{ position: 'fixed', inset: 0, zIndex: 98, background: 'rgba(12,18,34,0.4)' }}
+          onClick={() => setMoreOpen(false)}
+        />
+      )}
+
+      {moreOpen && (
+        <div className="bottom-more-sheet">
+          {MORE_ITEMS.map(item => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              onClick={() => setMoreOpen(false)}
+              className={({ isActive }) => `bottom-more-item ${isActive ? 'active' : ''}`}
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
+      )}
+
+      <nav className="bottom-nav">
+        <div className="bottom-nav-items">
+          {MAIN_ITEMS.map(item => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={({ isActive }) => `bottom-nav-item ${isActive ? 'active' : ''}`}
+            >
+              <item.icon size={22} />
+              {item.label}
+            </NavLink>
+          ))}
+          <button
+            type="button"
+            className={`bottom-nav-item ${moreOpen ? 'active' : ''}`}
+            onClick={() => setMoreOpen(!moreOpen)}
+          >
+            <MoreHorizontal size={22} />
+            Zaidi
+          </button>
+        </div>
+      </nav>
+    </>
+  )
+}
