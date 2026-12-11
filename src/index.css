@@ -1357,6 +1357,7 @@ tbody tr:hover { background: var(--color-brand-xlight); }
     width: 100%;
     justify-content: space-between;
   }
+  .dash-header-actions .btn { padding: 10px 12px; font-size: 0.8rem; }
 }
 
 .quick-menu { position: relative; }
@@ -1370,20 +1371,31 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   padding: 0;
 }
 
+.btn-quick {
+  background: linear-gradient(165deg, #E0A15A 0%, #B86E2D 55%, #8C4E16 100%);
+  color: #fff;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.28) inset, 0 8px 18px rgba(140, 78, 22, 0.28);
+}
+.btn-quick:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.28) inset, 0 10px 22px rgba(140, 78, 22, 0.34);
+}
+.btn-quick:active { transform: scale(0.985); }
+
 .quick-menu-panel {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
   z-index: 41;
-  width: min(280px, 72vw);
+  width: min(300px, 78vw);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  padding: 10px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  box-shadow: var(--shadow-md);
+  padding: 12px;
+  background: linear-gradient(180deg, #143028 0%, #0E1C18 100%);
+  border: 1px solid rgba(224, 161, 90, 0.35);
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(12, 18, 34, 0.28);
 }
 
 .quick-actions {
@@ -1393,25 +1405,25 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 }
 
 .quick-action {
-  padding: 14px 12px;
+  padding: 14px 10px;
   border-radius: 12px;
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  font-weight: 650;
-  font-size: 0.8rem;
+  border: 1px solid transparent;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.78rem;
+  line-height: 1.25;
   text-decoration: none;
   text-align: center;
   font-family: var(--font-heading);
-  transition: border-color 0.15s var(--ease-out), background 0.15s var(--ease-out),
-    color 0.15s var(--ease-out), transform 0.15s var(--ease-out);
+  transition: transform 0.15s var(--ease-out), filter 0.15s var(--ease-out);
 }
-.quick-action:hover {
-  border-color: var(--color-brand-mid);
-  background: var(--color-brand-xlight);
-  color: var(--color-brand-dark);
-  transform: translateY(-1px);
-}
+.quick-action:hover { transform: translateY(-1px); filter: brightness(1.08); }
+.quick-action.tone-sale { background: linear-gradient(160deg, #12805F, #0A5C45); }
+.quick-action.tone-stock { background: linear-gradient(160deg, #1A9A86, #0F766E); }
+.quick-action.tone-move { background: linear-gradient(160deg, #3B6FD8, #1D4ED8); }
+.quick-action.tone-mpesa { background: linear-gradient(160deg, #E0A15A, #B86E2D); }
+.quick-action.tone-report { background: linear-gradient(160deg, #7C5CD6, #5B3DB8); }
+.quick-action.tone-people { background: linear-gradient(160deg, #E06A7A, #BE3A4E); }
 
 /* ============================================================
    TOPBAR PIECES

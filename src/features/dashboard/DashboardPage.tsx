@@ -3,7 +3,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatTZS, formatDateTime, TRANSFER_STATUS_LABELS } from '../../lib/utils'
 import {
-  TrendingUp, Package, Smartphone, Wallet, ShoppingBag, ArrowUpRight,
+  TrendingUp, Package, Smartphone, Wallet, ShoppingBag, ArrowUpRight, Zap,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { StockTransfer, Notification } from '../../lib/types'
@@ -27,12 +27,12 @@ interface LowStockItem {
 }
 
 const QUICK_ACTIONS = [
-  { label: 'Anza Mauzo', path: '/pos' },
-  { label: 'Ongeza Bidhaa', path: '/bidhaa' },
-  { label: 'Hamisha Bidhaa', path: '/uhamisho' },
-  { label: 'Hesabu M-Pesa', path: '/mpesa' },
-  { label: 'Ripoti', path: '/ripoti' },
-  { label: 'Wateja', path: '/wateja' },
+  { label: 'Anza Mauzo', path: '/pos', tone: 'sale' },
+  { label: 'Ongeza Bidhaa', path: '/bidhaa', tone: 'stock' },
+  { label: 'Hamisha Bidhaa', path: '/uhamisho', tone: 'move' },
+  { label: 'Hesabu M-Pesa', path: '/mpesa', tone: 'mpesa' },
+  { label: 'Ripoti', path: '/ripoti', tone: 'report' },
+  { label: 'Wateja', path: '/wateja', tone: 'people' },
 ]
 
 export function DashboardPage() {
@@ -224,18 +224,18 @@ export function DashboardPage() {
           <div className="quick-menu">
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-quick"
               aria-expanded={quickOpen}
               onClick={() => setQuickOpen(open => !open)}
             >
-              Vitendo
+              <Zap size={16} /> Quick Actions
             </button>
             {quickOpen && (
               <>
                 <button type="button" className="quick-menu-backdrop" aria-label="Funga vitendo" onClick={() => setQuickOpen(false)} />
                 <div className="quick-menu-panel">
                   {QUICK_ACTIONS.map(action => (
-                    <Link key={action.path} to={action.path} className="quick-action" onClick={() => setQuickOpen(false)}>
+                    <Link key={action.path} to={action.path} className={`quick-action tone-${action.tone}`} onClick={() => setQuickOpen(false)}>
                       {action.label}
                     </Link>
                   ))}
