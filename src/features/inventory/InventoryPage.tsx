@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
-import { formatTZS, getStockStatus, STOCK_STATUS_LABELS } from '../../lib/utils'
+import { formatTZS, STOCK_STATUS_LABELS } from '../../lib/utils'
 import { Search, Plus } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
@@ -76,8 +76,8 @@ export function InventoryPage() {
   const totalValue = inventory.reduce((sum: number, i: any) =>
     sum + i.quantity_on_hand * (i.products?.cost_price ?? 0), 0)
 
-  const stockBadge = (qty: number, reorder: number) => {
-    const status = getStockStatus(qty, reorder)
+  const stockBadge = (qty: number) => {
+    const status = qty <= 0 ? 'EMPTY' : qty < 3 ? 'LOW' : 'OK'
     const cls = { OK: 'badge-success', LOW: 'badge-warning', EMPTY: 'badge-danger' }[status]
     return <span className={`badge ${cls}`}>{STOCK_STATUS_LABELS[status]}</span>
   }
@@ -100,9 +100,9 @@ export function InventoryPage() {
       <div className="kpi-grid" style={{ marginBottom: 20 }}>
         {[
           { label: 'Bidhaa Zote', value: inventory.length },
-          { label: 'Stock Nzuri', value: inventory.filter((i: any) => getStockStatus(i.quantity_on_hand, i.products?.reorder_level ?? 0) === 'OK').length },
-          { label: 'Karibu Kuisha', value: inventory.filter((i: any) => getStockStatus(i.quantity_on_hand, i.products?.reorder_level ?? 0) === 'LOW').length },
-          { label: 'Imeisha', value: inventory.filter((i: any) => getStockStatus(i.quantity_on_hand, i.products?.reorder_level ?? 0) === 'EMPTY').length },
+          { label: 'Stock Nzuri', value: inventory.filter((i: any) => i.quantity_on_hand >= 3).length },
+          { label: 'Karibu Kuisha', value: inventory.filter((i: any) => i.quantity_on_hand > 0 && i.quantity_on_hand < 3).length },
+          { label: 'Imeisha', value: inventory.filter((i: any) => i.quantity_on_hand <= 0).length },
         ].map(k => (
           <div key={k.label} className="kpi-card" style={{ padding: 'var(--space-4)' }}>
             <div className="kpi-label">{k.label}</div>
@@ -123,7 +123,6 @@ export function InventoryPage() {
             <tr>
               <th>Bidhaa</th>
               <th>Kiasi</th>
-              <th>Kiwango cha Chini</th>
               <th>Hali</th>
               <th>Thamani ya Stock</th>
               <th>Vitendo</th>
@@ -131,7 +130,7 @@ export function InventoryPage() {
           </thead>
           <tbody>
             {loading ? [1,2,3,4].map(i => (
-              <tr key={i}>{[1,2,3,4,5,6].map(j => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
+              <tr key={i}>{[1,2,3,4,5].map(j => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
             )) : filtered.map((item: any) => (
               <tr key={item.id}>
                 <td>
@@ -139,8 +138,7 @@ export function InventoryPage() {
                   {item.products?.sku && <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>SKU: {item.products.sku}</div>}
                 </td>
                 <td style={{ fontWeight: 700, fontSize: '1.1rem' }}>{item.quantity_on_hand}</td>
-                <td style={{ color: 'var(--color-text-muted)' }}>{item.products?.reorder_level ?? 0}</td>
-                <td>{stockBadge(item.quantity_on_hand, item.products?.reorder_level ?? 0)}</td>
+                <td>{stockBadge(item.quantity_on_hand)}</td>
                 <td>{formatTZS(item.quantity_on_hand * (item.products?.cost_price ?? 0))}</td>
                 <td>
                   <button className="btn btn-secondary btn-sm" onClick={() => { setAdjModal(item); reset({ quantity: item.quantity_on_hand }) }}>

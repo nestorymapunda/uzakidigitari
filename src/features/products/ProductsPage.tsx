@@ -154,7 +154,11 @@ export function ProductsPage() {
     try {
       // Destructure to exclude initial_stock from the product payload
       const { initial_stock, ...productData } = data
-      const payload = { ...productData, unit: editProduct?.unit || 'kipande' }
+      const payload = {
+        ...productData,
+        unit: editProduct?.unit || 'kipande',
+        reorder_level: editProduct ? data.reorder_level ?? 0 : 0,
+      }
 
       if (editProduct) {
         const { error } = await supabase
@@ -391,12 +395,22 @@ export function ProductsPage() {
                   </div>
                 )}
 
-                <div className="grid-2">
-                  <div className="form-group">
-                    <label className="form-label">Kiwango cha chini cha stock</label>
-                    <input className="form-control" type="number" min={0} step="any"
-                      {...register('reorder_level', { valueAsNumber: true })} />
+                {editProduct ? (
+                  <div className="grid-2">
+                    <div className="form-group">
+                      <label className="form-label">Kiwango cha chini cha stock</label>
+                      <input className="form-control" type="number" min={0} step="any"
+                        {...register('reorder_level', { valueAsNumber: true })} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Kategoria</label>
+                      <select className="form-control" {...register('category')}>
+                        <option value="">-- Chagua --</option>
+                        {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                      </select>
+                    </div>
                   </div>
+                ) : (
                   <div className="form-group">
                     <label className="form-label">Kategoria</label>
                     <select className="form-control" {...register('category')}>
@@ -404,7 +418,7 @@ export function ProductsPage() {
                       {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
                   </div>
-                </div>
+                )}
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setModalOpen(false)}>Ghairi</button>

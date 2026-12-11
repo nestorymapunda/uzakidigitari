@@ -43,6 +43,63 @@ export function DashboardPage() {
   const [lowStock, setLowStock] = useState<LowStockItem[]>([])
   const [pendingTransfers, setPendingTransfers] = useState<StockTransfer[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([])
+  const [salesPanel, setSalesPanel] = useState<'week' | 'month' | 'capital' | null>(null)
+  const [rangeFrom, setRangeFrom] = useState('')
+  const [rangeTo, setRangeTo] = useState('')
+  const [rangeTotal, setRangeTotal] = useState(0)
+  const [rangeLoading, setRangeLoading] = useState(false)
+  const [capital, setCapital] = useState(0)
+
+  useEffect(() => {
+    if (!activeBusiness) return
+    supabase
+      .from('products')
+      .select('sale_price')
+      .eq('business_id', activeBusiness.id)
+      .then(({ data }) => {
+        const sum = (data ?? []).reduce((total, product) => total + Number(product.sale_price || 0), 0)
+        setCapital(sum)
+      })
+  }, [activeBusiness?.id])
+
+  function localDate(date: Date) {
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${date.getFullYear()}-${month}-${day}`
+  }
+
+  async function loadRange(from: string, to: string) {
+    if (!activeBusiness || !from || !to) return
+    setRangeLoading(true)
+    let query = supabase
+      .from('receipts')
+      .select('total, items:receipt_items(line_total)')
+      .eq('business_id', activeBusiness.id)
+      .eq('status', 'COMPLETED')
+      .gte('created_at', new Date(`${from}T00:00:00`).toISOString())
+      .lte('created_at', new Date(`${to}T23:59:59.999`).toISOString())
+    if (activeBranch) query = query.eq('branch_id', activeBranch.id)
+    const { data } = await query
+    const sum = (data ?? []).reduce((total, receipt: any) => {
+      const lines = (receipt.items ?? []).reduce((lineSum: number, item: any) => lineSum + Number(item.line_total || 0), 0)
+      return total + lines
+    }, 0)
+    setRangeTotal(sum)
+    setRangeLoading(false)
+  }
+
+  function openSalesPanel(kind: 'week' | 'month') {
+    const today = new Date()
+    const start = new Date(today)
+    if (kind === 'week') start.setDate(today.getDate() - 6)
+    else start.setDate(1)
+    const from = localDate(start)
+    const to = localDate(today)
+    setSalesPanel(kind)
+    setRangeFrom(from)
+    setRangeTo(to)
+    void loadRange(from, to)
+  }
 
   useEffect(() => {
     if (activeBusiness && activeBranch) {
@@ -240,6 +297,46 @@ export function DashboardPage() {
           </div>
         </div>
       </div>
+
+      <div className="dash-sales-actions">
+        <button type="button" className="btn btn-secondary" onClick={() => openSalesPanel('week')}>
+          Mauzo ya Wiki
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={() => openSalesPanel('month')}>
+          Mauzo ya Mwezi
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={() => setSalesPanel('capital')}>
+          Mtaji {formatTZS(capital)}
+        </button>
+      </div>
+
+      {salesPanel && salesPanel !== 'capital' && (
+        <div className="card-panel sales-range-panel">
+          <div className="sales-filter">
+            <label>
+              Kuanzia
+              <input className="form-control" type="date" value={rangeFrom} onChange={e => { setRangeFrom(e.target.value); void loadRange(e.target.value, rangeTo) }} />
+            </label>
+            <label>
+              Hadi
+              <input className="form-control" type="date" value={rangeTo} onChange={e => { setRangeTo(e.target.value); void loadRange(rangeFrom, e.target.value) }} />
+            </label>
+            <div className="sales-total">
+              <span>{salesPanel === 'week' ? 'Jumla ya mauzo ya wiki' : 'Jumla ya mauzo ya mwezi'}</span>
+              <strong>{rangeLoading ? '...' : formatTZS(rangeTotal)}</strong>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {salesPanel === 'capital' && (
+        <div className="card-panel sales-range-panel">
+          <div className="sales-total">
+            <span>Mtaji wa bidhaa zilizosajiliwa (jumla ya bei za kuuzia, haibadiliki mauzo yanapoendelea)</span>
+            <strong>{formatTZS(capital)}</strong>
+          </div>
+        </div>
+      )}
 
       <div className="kpi-grid" style={{ marginBottom: 24 }}>
         <KpiCard icon={TrendingUp} label="Mauzo Leo" value={formatTZS(kpis?.salesToday ?? 0)} color="#0A5C45" />
