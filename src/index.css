@@ -167,10 +167,19 @@ button, input, textarea, select {
   border-right: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.main-content {
-  margin-left: var(--sidebar-width);
+.app-main {
   flex: 1;
+  min-width: 0;
+  margin-left: var(--sidebar-width);
+  display: flex;
+  flex-direction: column;
   min-height: 100vh;
+  transition: margin-left 0.2s var(--ease-out);
+}
+
+.main-content {
+  flex: 1;
+  min-width: 0;
   padding: var(--space-6);
   animation: pageEnter 0.35s var(--ease-out);
 }
@@ -187,8 +196,56 @@ button, input, textarea, select {
   position: sticky;
   top: 0;
   z-index: 50;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  min-width: 0;
 }
+
+.sidebar-toggle {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.sidebar-toggle:hover { background: var(--color-surface-2); }
+
+.sidebar-backdrop {
+  display: none;
+  border: none;
+  padding: 0;
+}
+
+.topbar-branch-meta {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.topbar-user-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-layout:not(.sidebar-open) .sidebar { width: 76px; }
+.app-layout:not(.sidebar-open) .app-main { margin-left: 76px; }
+.app-layout:not(.sidebar-open) .sidebar-logo-copy,
+.app-layout:not(.sidebar-open) .sidebar-label,
+.app-layout:not(.sidebar-open) .sidebar-section-label,
+.app-layout:not(.sidebar-open) .sidebar-role,
+.app-layout:not(.sidebar-open) .sidebar-biz-btn { display: none; }
+.app-layout:not(.sidebar-open) .sidebar-logo { justify-content: center; padding-left: 0; padding-right: 0; }
+.app-layout:not(.sidebar-open) .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
 
 /* ============================================================
    BUTTONS
@@ -1464,13 +1521,32 @@ tbody tr:hover { background: var(--color-brand-xlight); }
    RESPONSIVE
    ============================================================ */
 @media (max-width: 1024px) {
-  .sidebar { display: none; }
-  .main-content {
-    margin-left: 0;
-    padding-bottom: calc(var(--bottom-nav-height) + var(--space-4));
+  .sidebar {
+    width: min(280px, 88vw);
+    transform: translateX(-110%);
+    transition: transform 0.2s var(--ease-out);
   }
-  .topbar { margin-left: 0 !important; }
-  .bottom-nav { display: flex; }
+  .app-layout.sidebar-open .sidebar { transform: none; }
+  .app-layout:not(.sidebar-open) .sidebar { width: min(280px, 88vw); }
+  .app-layout .app-main,
+  .app-layout:not(.sidebar-open) .app-main { margin-left: 0; }
+  .app-layout.sidebar-open .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    background: rgba(12, 18, 34, 0.45);
+    cursor: pointer;
+  }
+  .app-layout:not(.sidebar-open) .sidebar-logo-copy,
+  .app-layout:not(.sidebar-open) .sidebar-section-label,
+  .app-layout:not(.sidebar-open) .sidebar-role { display: block; }
+  .app-layout:not(.sidebar-open) .sidebar-label { display: inline; }
+  .app-layout:not(.sidebar-open) .sidebar-biz-btn { display: flex; }
+  .app-layout:not(.sidebar-open) .sidebar-logo { justify-content: flex-start; }
+  .app-layout:not(.sidebar-open) .nav-item { justify-content: flex-start; padding: 9px 12px; }
+  .bottom-nav { display: none !important; }
+  .main-content { padding-bottom: var(--space-6); }
 
   .auth-shell { grid-template-columns: 1fr; }
   .auth-brand {
@@ -1491,6 +1567,9 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 
 @media (max-width: 640px) {
   .main-content { padding: var(--space-4); }
+  .topbar { padding: 0 12px; }
+  .topbar-user-name, .topbar-branch-meta { display: none; }
+  .topbar-branch-btn { max-width: 100%; }
   .page-header { flex-direction: column; }
   .kpi-grid { grid-template-columns: 1fr 1fr; }
   .auth-card { padding: var(--space-6); }

@@ -8,7 +8,7 @@ import {
   Plus, X, ToggleLeft, ToggleRight, Eye, EyeOff,
   Shield, Key, Pencil, UserCheck, AlertTriangle,
   ChevronDown, ChevronUp, CheckSquare, Square,
-  User, Phone, Briefcase, Lock, Activity, Hash,
+  User, Phone, Briefcase, Lock, Activity,
 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
@@ -44,7 +44,6 @@ interface CreateForm {
   role: string
   branch_id: string
   is_active: boolean
-  sales_pin: string
 }
 
 interface EditForm {
@@ -275,10 +274,8 @@ export function EmployeesPage() {
 
   const [showPw, setShowPw] = useState(false)
   const [showConfirmPw, setShowConfirmPw] = useState(false)
-  const [showPin, setShowPin] = useState(false)
-
   // Forms
-  const createForm = useForm<CreateForm>({ defaultValues: { role: 'CASHIER', is_active: true, branch_id: '', sales_pin: '' } })
+  const createForm = useForm<CreateForm>({ defaultValues: { role: 'CASHIER', is_active: true, branch_id: '' } })
   const editForm = useForm<EditForm>()
   const passwordForm = useForm<PasswordForm>()
 
@@ -329,7 +326,7 @@ export function EmployeesPage() {
     }
     try {
       // Create employee using existing RPC (without PIN param)
-      const { data: result, error } = await supabase.rpc('fn_create_employee', {
+      const { error } = await supabase.rpc('fn_create_employee', {
         p_business_id: activeBusiness!.id,
         p_branch_id: data.branch_id || '00000000-0000-0000-0000-000000000000',
         p_full_name: data.full_name,
@@ -343,17 +340,9 @@ export function EmployeesPage() {
       })
       if (error) throw error
 
-      // If Sales PIN provided, update it separately
-      if (data.sales_pin && data.sales_pin.length >= 4 && result?.member_id) {
-        await supabase.rpc('fn_update_employee_pin', {
-          p_member_id: result.member_id,
-          p_sales_pin: data.sales_pin,
-        })
-      }
-
       toast.success(`✓ Mfanyakazi ${data.full_name} ameundwa. Username: ${data.username}`)
       setCreateModal(false)
-      createForm.reset({ role: 'CASHIER', is_active: true, branch_id: '', sales_pin: '' })
+      createForm.reset({ role: 'CASHIER', is_active: true, branch_id: '' })
       setCreatePermissions(DEFAULT_PERMISSIONS_BY_ROLE['CASHIER'])
       loadMembers()
     } catch (err: any) {
@@ -713,21 +702,6 @@ export function EmployeesPage() {
                         </button>
                       </div>
                       {createForm.formState.errors.confirm_password && <span className="form-error">{createForm.formState.errors.confirm_password.message}</span>}
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label"><Hash size={12} style={{ display: 'inline', marginRight: 4 }} />Sales PIN (hiari, lakini inapendekezwa)</label>
-                      <div style={{ position: 'relative' }}>
-                        <input className="form-control" type={showPin ? 'text' : 'password'} style={{ paddingRight: 40 }}
-                          maxLength={6}
-                          {...createForm.register('sales_pin', {
-                            pattern: { value: /^[0-9]{4,6}$/, message: 'Tarakimu 4-6 tu' }
-                          })} />
-                        <button type="button" onClick={() => setShowPin(!showPin)} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-                          {showPin ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </button>
-                      </div>
-                      {createForm.formState.errors.sales_pin && <span className="form-error">{createForm.formState.errors.sales_pin.message}</span>}
-                      <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Itatumika kwa uthibitisho wa haraka wa shughuli</span>
                     </div>
                   </div>
                 </div>

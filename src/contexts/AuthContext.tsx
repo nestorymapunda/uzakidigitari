@@ -61,6 +61,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe()
   }, [])
 
+  useEffect(() => {
+    if (!user) return
+    const idleMs = 2 * 60 * 1000
+    let timer = window.setTimeout(expire, idleMs)
+
+    function expire() {
+      void supabase.auth.signOut()
+      localStorage.removeItem('uza_active_business')
+    }
+
+    function bump() {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(expire, idleMs)
+    }
+
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'mousemove'] as const
+    for (const event of events) window.addEventListener(event, bump, { passive: true })
+    return () => {
+      window.clearTimeout(timer)
+      for (const event of events) window.removeEventListener(event, bump)
+    }
+  }, [user?.id])
+
   async function loadUserData(userId: string) {
     setLoading(true)
     try {
