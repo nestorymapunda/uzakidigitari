@@ -230,16 +230,13 @@ export function ReportsPage() {
         data = {
           title: 'Hali ya Stock',
           summary: `Thamani ya stock: ${formatTZS(totalValue)}`,
-          columns: ['Bidhaa', 'Kipimo', 'Kiasi', 'Kiwango cha Chini', 'Hali', 'Thamani'],
+          columns: ['Bidhaa', 'Kiasi', 'Hali', 'Thamani'],
           rows: (inv ?? []).map((i: any) => {
             const qty = i.quantity_on_hand
-            const reorder = i.products?.reorder_level ?? 0
-            const status = qty <= 0 ? 'Imeisha' : reorder > 0 && qty <= reorder ? 'Karibu Kuisha' : 'Ipo Vizuri'
+            const status = qty <= 0 ? 'Imeisha' : qty < 3 ? 'Karibu Kuisha' : 'Ipo Vizuri'
             return {
               'Bidhaa': i.products?.name ?? '—',
-              'Kipimo': i.products?.unit ?? '—',
               'Kiasi': qty,
-              'Kiwango cha Chini': reorder,
               'Hali': status,
               'Thamani': formatTZS(qty * (i.products?.cost_price ?? 0)),
             }
