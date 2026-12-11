@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import type { Business, Branch, BusinessMember, Profile } from '../lib/types'
@@ -32,6 +32,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [activeBusiness, setActiveBusiness] = useState<Business | null>(null)
   const [activeBranch, setActiveBranch] = useState<Branch | null>(null)
   const [myMembership, setMyMembership] = useState<BusinessMember | null>(null)
+  const [idleWarning, setIdleWarning] = useState(false)
+  const idleRef = useRef({ last: Date.now(), warningAt: 0 })
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -62,24 +64,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!user) return
+    if (!user) {
+      setIdleWarning(false)
+      return
+    }
     const idleMs = 2 * 60 * 1000
-    let lastActivity = Date.now()
-    const markActive = () => { lastActivity = Date.now() }
-    const events = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'touchmove', 'wheel', 'scroll', 'click'] as const
+    const graceMs = 60 * 1000
+    idleRef.current = { last: Date.now(), warningAt: 0 }
+    setIdleWarning(false)
+    const markActive = () => {
+      if (idleRef.current.warningAt) return
+      idleRef.current.last = Date.now()
+    }
+    const events = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'touchmove', 'wheel', 'scroll', 'click', 'input'] as const
     for (const event of events) {
       document.addEventListener(event, markActive, { capture: true, passive: true })
     }
     const timer = window.setInterval(() => {
-      if (Date.now() - lastActivity < idleMs) return
-      void supabase.auth.signOut()
-      localStorage.removeItem('uza_active_business')
-    }, 15000)
+      const now = Date.now()
+      const state = idleRef.current
+      if (!state.warningAt && now - state.last >= idleMs) {
+        state.warningAt = now
+        setIdleWarning(true)
+        return
+      }
+      if (state.warningAt && now - state.warningAt >= graceMs) {
+        void supabase.auth.signOut()
+        localStorage.removeItem('uza_active_business')
+      }
+    }, 5000)
     return () => {
       window.clearInterval(timer)
       for (const event of events) document.removeEventListener(event, markActive, { capture: true })
     }
   }, [user?.id])
+
+  function staySignedIn() {
+    idleRef.current = { last: Date.now(), warningAt: 0 }
+    setIdleWarning(false)
+  }
 
   async function loadUserData(userId: string) {
     setLoading(true)
@@ -189,6 +212,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       refreshBusinesses, signOut,
     }}>
       {children}
+      {user && idleWarning && (
+        <div className="idle-banner" role="status">
+          Umekuwa bila shughuli na utatoka kiotomatiki.{' '}
+          <button type="button" className="idle-stay" onClick={staySignedIn}>Click here</button>
+          {' '}kuendelea kwenye mfumo.
+        </div>
+      )}
     </AuthContext.Provider>
   )
 }

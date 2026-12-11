@@ -7,6 +7,7 @@ import { AppShell } from './components/layout/AppShell'
 
 // Auth pages
 import { LoginPage } from './features/auth/pages/LoginPage'
+import { ResetPasswordPage } from './features/auth/pages/ResetPasswordPage'
 import { RegisterPage } from './features/auth/pages/RegisterPage'
 import { OnboardingPage } from './features/auth/pages/OnboardingPage'
 
@@ -53,6 +54,7 @@ export default function App() {
         <Routes>
           {/* Public routes */}
           <Route path="/ingia" element={<LoginPage />} />
+          <Route path="/badilisha-nenosiri" element={<ResetPasswordPage />} />
           <Route path="/jisajili" element={<RegisterPage />} />
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/r/:token" element={<VerifyReceiptPage />} />

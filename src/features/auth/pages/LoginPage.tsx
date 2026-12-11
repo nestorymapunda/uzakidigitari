@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { supabase } from '../../../lib/supabase'
@@ -79,6 +79,9 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(false)
   const [showPw, setShowPw] = useState(false)
+  const [resetOpen, setResetOpen] = useState(false)
+  const [resetEmail, setResetEmail] = useState('')
+  const [sendingReset, setSendingReset] = useState(false)
   const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>()
 
   async function onSubmit(data: LoginForm) {
@@ -140,6 +143,22 @@ export function LoginPage() {
     }
   }
 
+  async function sendReset(event: FormEvent) {
+    event.preventDefault()
+    const email = resetEmail.trim().toLowerCase()
+    if (!email.includes('@')) {
+      toast.error('Andika barua pepe iliyosajiliwa')
+      return
+    }
+    setSendingReset(true)
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/badilisha-nenosiri`,
+    })
+    setSendingReset(false)
+    if (error) toast.error('Imeshindwa kutuma kiungo. Jaribu tena.')
+    else toast.success('Kiungo cha kubadilisha nenosiri kimetumwa kwenye barua pepe')
+  }
+
   return (
     <div className="auth-shell">
       <AuthShowcase marquee />
@@ -181,12 +200,36 @@ export function LoginPage() {
             </button>
           </form>
 
+          <p className="auth-foot" style={{ marginBottom: 8 }}>
+            Forgot password?{' '}
+            <button type="button" className="text-link" onClick={() => setResetOpen(open => !open)}>
+              Click Here?
+            </button>
+          </p>
+
+          {resetOpen && (
+            <form onSubmit={sendReset} style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 8 }}>
+              <input
+                className="form-control"
+                type="email"
+                placeholder="Barua pepe iliyosajiliwa"
+                value={resetEmail}
+                onChange={e => setResetEmail(e.target.value)}
+                required
+              />
+              <button type="submit" className="btn btn-secondary" disabled={sendingReset}>
+                {sendingReset ? 'Inatuma...' : 'Tuma kiungo'}
+              </button>
+            </form>
+          )}
+
           <p className="auth-foot">
             Huna akaunti?{' '}
             <Link to="/jisajili" style={{ color: 'var(--color-brand)', fontWeight: 700 }}>
               Jisajili hapa
             </Link>
           </p>
+          <p className="auth-copy">© {new Date().getFullYear()} UZA KIDIGITALI. Haki zote zimehifadhiwa.</p>
         </div>
       </section>
     </div>
