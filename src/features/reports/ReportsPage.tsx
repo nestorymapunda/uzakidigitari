@@ -12,6 +12,7 @@ const REPORT_TYPES: { key: string; label: string; icon: LucideIcon; color: strin
   { key: 'mauzo_ya_siku', label: 'Ripoti ya Mauzo ya Siku', icon: TrendingUp, color: '#0A5C45' },
   { key: 'mauzo_ya_wiki', label: 'Ripoti ya Mauzo ya Wiki', icon: BarChart3, color: '#2563EB' },
   { key: 'faida_hasara', label: 'Faida na Hasara', icon: Wallet, color: '#059669' },
+  { key: 'net_profit', label: 'Net Profit', icon: Wallet, color: '#0A5C45' },
   { key: 'inventory', label: 'Hali ya Stock', icon: Package, color: '#0F766E' },
   { key: 'wateja_madeni', label: 'Madeni ya Wateja', icon: Users, color: '#DB2777' },
   { key: 'wauzaji_madeni', label: 'Tunalodaiwa Wauzaji', icon: Truck, color: '#D97706' },
@@ -25,6 +26,7 @@ interface ReportData {
   columns: string[]
   title: string
   summary?: string
+  totals?: Record<string, string>
 }
 
 interface DayPoint { label: string; value: number }
@@ -75,6 +77,10 @@ export function ReportsPage() {
   useEffect(() => {
     if (activeBusiness && activeBranch) loadMonthly()
   }, [activeBusiness?.id, activeBranch?.id])
+
+  useEffect(() => {
+    if (selectedReport && activeBusiness && activeBranch) runReport(selectedReport)
+  }, [dateFrom, dateTo])
 
   async function loadMonthly() {
     if (!activeBusiness || !activeBranch) return
@@ -184,6 +190,56 @@ export function ReportsPage() {
             'Njia ya Malipo': r.payment_method,
             'Jumla': formatTZS(r.total),
           })),
+          totals: {
+            'Nambari ya Risiti': 'Jumla',
+            'Jumla': formatTZS(total),
+          },
+        }
+      }
+
+      else if (reportKey === 'net_profit') {
+        const { data: receipts } = await supabase
+          .from('receipts')
+          .select('items:receipt_items(product_name, quantity, line_total, product:products(cost_price))')
+          .eq('branch_id', activeBranch.id)
+          .eq('status', 'COMPLETED')
+          .gte('created_at', dateFrom + 'T00:00:00')
+          .lte('created_at', dateTo + 'T23:59:59')
+
+        const grouped = new Map<string, { name: string; quantity: number; sales: number; cost: number }>()
+        for (const receipt of receipts ?? []) {
+          for (const item of (receipt as any).items ?? []) {
+            const name = item.product_name || '—'
+            const current = grouped.get(name) ?? { name, quantity: 0, sales: 0, cost: 0 }
+            const quantity = Number(item.quantity || 0)
+            current.quantity += quantity
+            current.sales += Number(item.line_total || 0)
+            current.cost += quantity * Number(item.product?.cost_price || 0)
+            grouped.set(name, current)
+          }
+        }
+        const lines = [...grouped.values()].sort((a, b) => b.sales - a.sales)
+        const salesTotal = lines.reduce((sum, line) => sum + line.sales, 0)
+        const costTotal = lines.reduce((sum, line) => sum + line.cost, 0)
+        const profitTotal = salesTotal - costTotal
+        data = {
+          title: 'Net Profit',
+          summary: `Faida ya bidhaa zilizouzwa: ${formatTZS(profitTotal)}`,
+          columns: ['Bidhaa', 'Idadi', 'Bei ya kuuza', 'Bei ya ununuzi', 'Faida'],
+          rows: lines.map(line => ({
+            'Bidhaa': line.name,
+            'Idadi': line.quantity,
+            'Bei ya kuuza': formatTZS(line.sales),
+            'Bei ya ununuzi': formatTZS(line.cost),
+            'Faida': formatTZS(line.sales - line.cost),
+          })),
+          totals: {
+            'Bidhaa': 'Jumla',
+            'Idadi': String(lines.reduce((sum, line) => sum + line.quantity, 0)),
+            'Bei ya kuuza': formatTZS(salesTotal),
+            'Bei ya ununuzi': formatTZS(costTotal),
+            'Faida': formatTZS(profitTotal),
+          },
         }
       }
 
@@ -531,6 +587,15 @@ export function ReportsPage() {
                         </tr>
                       ))}
                     </tbody>
+                    {reportData.totals && (
+                      <tfoot>
+                        <tr>
+                          {reportData.columns.map(col => (
+                            <td key={col} style={{ fontSize: '0.8125rem', fontWeight: 800 }}>{reportData.totals?.[col] ?? ''}</td>
+                          ))}
+                        </tr>
+                      </tfoot>
+                    )}
                   </table>
                 </div>
               )}

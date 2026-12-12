@@ -278,6 +278,8 @@ export function ProductsPage() {
               <th>Bei ya Ununuzi</th>
               <th>Bei ya Kuuza</th>
               <th>Faida</th>
+              <th>Idadi x Bei ya Kuuza</th>
+              <th>Idadi x Faida</th>
               <th>Ongeza</th>
               <th>Vitendo</th>
             </tr>
@@ -286,14 +288,14 @@ export function ProductsPage() {
             {loading ? (
               [1,2,3,4].map(i => (
                 <tr key={i}>
-                  {[1,2,3,4,5,6,7,8].map(j => (
+                  {[1,2,3,4,5,6,7,8,9,10].map(j => (
                     <td key={j}><div className="skeleton skeleton-text" /></td>
                   ))}
                 </tr>
               ))
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={10}>
                   <div className="empty-state" style={{ padding: '40px 0' }}>
                     <div className="empty-state-icon"><Package size={28} /></div>
                     <h3>{search ? 'Hakuna matokeo' : 'Hakuna bidhaa bado'}</h3>
@@ -304,6 +306,8 @@ export function ProductsPage() {
             ) : filtered.map(p => {
               const profit = Math.round(Number(p.sale_price) - Number(p.cost_price))
               const quantity = stockByProduct[p.id] ?? 0
+              const retailValue = quantity * Number(p.sale_price)
+              const profitValue = quantity * profit
               return (
                 <tr key={p.id}>
                   <td>
@@ -317,6 +321,10 @@ export function ProductsPage() {
                     <span style={{ color: profit >= 0 ? 'var(--color-success)' : 'var(--color-danger)', fontWeight: 700 }}>
                       {formatTZS(profit)}
                     </span>
+                  </td>
+                  <td style={{ fontWeight: 700 }}>{formatTZS(retailValue)}</td>
+                  <td style={{ fontWeight: 700, color: profitValue >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
+                    {formatTZS(profitValue)}
                   </td>
                   <td>
                     <button className="btn btn-secondary btn-sm" onClick={() => openRestock(p)}>
@@ -338,6 +346,34 @@ export function ProductsPage() {
               )
             })}
           </tbody>
+          {!loading && filtered.length > 0 && (
+            <tfoot>
+              <tr>
+                <td style={{ fontWeight: 800 }}>Jumla</td>
+                <td />
+                <td style={{ fontWeight: 800 }}>
+                  {filtered.reduce((sum, p) => sum + (stockByProduct[p.id] ?? 0), 0)}
+                </td>
+                <td style={{ fontWeight: 800 }}>
+                  {formatTZS(filtered.reduce((sum, p) => sum + Number(p.cost_price), 0))}
+                </td>
+                <td style={{ fontWeight: 800 }}>
+                  {formatTZS(filtered.reduce((sum, p) => sum + Number(p.sale_price), 0))}
+                </td>
+                <td style={{ fontWeight: 800 }}>
+                  {formatTZS(filtered.reduce((sum, p) => sum + Number(p.sale_price) - Number(p.cost_price), 0))}
+                </td>
+                <td style={{ fontWeight: 800 }}>
+                  {formatTZS(filtered.reduce((sum, p) => sum + (stockByProduct[p.id] ?? 0) * Number(p.sale_price), 0))}
+                </td>
+                <td style={{ fontWeight: 800 }}>
+                  {formatTZS(filtered.reduce((sum, p) => sum + (stockByProduct[p.id] ?? 0) * (Number(p.sale_price) - Number(p.cost_price)), 0))}
+                </td>
+                <td />
+                <td />
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 

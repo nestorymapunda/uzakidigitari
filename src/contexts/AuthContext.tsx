@@ -44,12 +44,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
         setSession(session)
         setUser(session?.user ?? null)
-        if (session?.user) {
+        if (event === 'TOKEN_REFRESHED' || event === 'PASSWORD_RECOVERY') return
+        if (session?.user && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'USER_UPDATED')) {
           await loadUserData(session.user.id)
-        } else {
+        } else if (!session?.user) {
           setBusinesses([])
           setBranches([])
           setActiveBusiness(null)
@@ -73,29 +74,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     idleRef.current = { last: Date.now(), warningAt: 0 }
     setIdleWarning(false)
     const markActive = () => {
-      if (idleRef.current.warningAt) return
-      idleRef.current.last = Date.now()
+      const state = idleRef.current
+      state.last = Date.now()
+      if (state.warningAt) {
+        state.warningAt = 0
+        setIdleWarning(false)
+      }
     }
-    const events = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'touchmove', 'wheel', 'scroll', 'click', 'input'] as const
+    const events = ['pointerdown', 'pointermove', 'mousemove', 'keydown', 'keyup', 'touchstart', 'touchmove', 'wheel', 'scroll', 'click', 'input', 'change'] as const
     for (const event of events) {
-      document.addEventListener(event, markActive, { capture: true, passive: true })
+      window.addEventListener(event, markActive, { capture: true, passive: true })
     }
     const timer = window.setInterval(() => {
       const now = Date.now()
       const state = idleRef.current
-      if (!state.warningAt && now - state.last >= idleMs) {
+      if (now - state.last < idleMs) {
+        if (state.warningAt) {
+          state.warningAt = 0
+          setIdleWarning(false)
+        }
+        return
+      }
+      if (!state.warningAt) {
         state.warningAt = now
         setIdleWarning(true)
         return
       }
-      if (state.warningAt && now - state.warningAt >= graceMs) {
+      if (now - state.warningAt >= graceMs && now - state.last >= idleMs) {
         void supabase.auth.signOut()
         localStorage.removeItem('uza_active_business')
       }
     }, 5000)
     return () => {
       window.clearInterval(timer)
-      for (const event of events) document.removeEventListener(event, markActive, { capture: true })
+      for (const event of events) window.removeEventListener(event, markActive, { capture: true })
     }
   }, [user?.id])
 

@@ -43,24 +43,26 @@ export function DashboardPage() {
   const [lowStock, setLowStock] = useState<LowStockItem[]>([])
   const [pendingTransfers, setPendingTransfers] = useState<StockTransfer[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([])
-  const [salesPanel, setSalesPanel] = useState<'week' | 'month' | 'capital' | null>(null)
+  const [salesPanel, setSalesPanel] = useState<'week' | 'month' | 'profit' | null>(null)
   const [rangeFrom, setRangeFrom] = useState('')
   const [rangeTo, setRangeTo] = useState('')
   const [rangeTotal, setRangeTotal] = useState(0)
   const [rangeLoading, setRangeLoading] = useState(false)
-  const [capital, setCapital] = useState(0)
+  const [retailValue, setRetailValue] = useState(0)
 
   useEffect(() => {
-    if (!activeBusiness) return
+    if (!activeBusiness || !activeBranch) return
     supabase
-      .from('products')
-      .select('sale_price')
-      .eq('business_id', activeBusiness.id)
+      .from('inventory')
+      .select('quantity_on_hand, products(sale_price)')
+      .eq('branch_id', activeBranch.id)
       .then(({ data }) => {
-        const sum = (data ?? []).reduce((total, product) => total + Number(product.sale_price || 0), 0)
-        setCapital(sum)
+        const sum = (data ?? []).reduce((total, row: any) => {
+          return total + Number(row.quantity_on_hand || 0) * Number(row.products?.sale_price || 0)
+        }, 0)
+        setRetailValue(sum)
       })
-  }, [activeBusiness?.id])
+  }, [activeBusiness?.id, activeBranch?.id])
 
   function localDate(date: Date) {
     const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -305,12 +307,12 @@ export function DashboardPage() {
         <button type="button" className="btn btn-secondary" onClick={() => openSalesPanel('month')}>
           Mauzo ya Mwezi
         </button>
-        <button type="button" className="btn btn-secondary" onClick={() => setSalesPanel('capital')}>
-          Mtaji {formatTZS(capital)}
+        <button type="button" className="btn btn-secondary" onClick={() => setSalesPanel('profit')}>
+          Net profit {formatTZS(retailValue - (kpis?.stockValue ?? 0))}
         </button>
       </div>
 
-      {salesPanel && salesPanel !== 'capital' && (
+      {salesPanel && salesPanel !== 'profit' && (
         <div className="card-panel sales-range-panel">
           <div className="sales-filter">
             <label>
@@ -329,11 +331,11 @@ export function DashboardPage() {
         </div>
       )}
 
-      {salesPanel === 'capital' && (
+      {salesPanel === 'profit' && (
         <div className="card-panel sales-range-panel">
           <div className="sales-total">
-            <span>Mtaji wa bidhaa zilizosajiliwa (jumla ya bei za kuuzia, haibadiliki mauzo yanapoendelea)</span>
-            <strong>{formatTZS(capital)}</strong>
+            <span>Idadi × bei ya kuuza ({formatTZS(retailValue)}) ukiondoa thamani ya stock ({formatTZS(kpis?.stockValue ?? 0)})</span>
+            <strong>{formatTZS(retailValue - (kpis?.stockValue ?? 0))}</strong>
           </div>
         </div>
       )}
