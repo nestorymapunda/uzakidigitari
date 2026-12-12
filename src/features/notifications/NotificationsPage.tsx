@@ -15,10 +15,14 @@ const NOTIF_ICONS: Record<string, string> = {
 
 function NotificationCard({
   notification: n,
+  active,
+  onOpen,
   onRead,
   onDelete,
 }: {
   notification: Notification
+  active: boolean
+  onOpen: () => void
   onRead: () => void
   onDelete: () => void
 }) {
@@ -37,8 +41,9 @@ function NotificationCard({
         style={{
           display: 'flex', gap: 14, alignItems: 'flex-start',
           padding: 16, borderRadius: 'var(--radius-md)',
-          background: n.is_read ? 'var(--color-surface)' : 'var(--color-brand-alpha)',
-          border: `1.5px solid ${n.is_read ? 'var(--color-border)' : 'var(--color-brand)30'}`,
+          background: active ? '#e7f3ee' : n.is_read ? 'var(--color-surface)' : 'var(--color-brand-alpha)',
+          border: `1.5px solid ${active ? 'var(--color-brand)' : n.is_read ? 'var(--color-border)' : 'var(--color-brand)30'}`,
+          cursor: 'pointer',
           transform: `translateX(${offset}px)`,
           position: 'relative',
           touchAction: 'pan-y',
@@ -54,7 +59,9 @@ function NotificationCard({
           setOffset(delta > 0 ? Math.min(delta, 140) : 0)
         }}
         onPointerUp={() => {
+          const started = startX.current != null
           if (offset > 80) onDelete()
+          else if (started && offset < 8) onOpen()
           startX.current = null
           setOffset(0)
         }}
@@ -102,6 +109,7 @@ export function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'ALL' | 'UNREAD'>('ALL')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
 
   useEffect(() => {
     if (activeBusiness) loadNotifications()
@@ -131,7 +139,16 @@ export function NotificationsPage() {
   async function removeNotification(id: string) {
     const { error } = await supabase.from('notifications').delete().eq('id', id)
     if (error) toast.error('Imeshindwa kufuta arifa')
-    else setNotifications(prev => prev.filter(item => item.id !== id))
+    else {
+      setNotifications(prev => prev.filter(item => item.id !== id))
+      setSelectedId(current => current === id ? null : current)
+    }
+  }
+
+  function openNotification(id: string) {
+    setSelectedId(id)
+    const item = notifications.find(entry => entry.id === id)
+    if (item && !item.is_read) markRead(id)
   }
 
   async function markAllRead() {
@@ -148,6 +165,7 @@ export function NotificationsPage() {
   }
 
   const unreadCount = notifications.filter(n => !n.is_read).length
+  const selected = notifications.find(item => item.id === selectedId) ?? null
 
   return (
     <div>
@@ -179,25 +197,49 @@ export function NotificationsPage() {
         ))}
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {loading ? (
-          [...Array(5)].map((_, i) => (
-            <div key={i} className="skeleton" style={{ height: 72, borderRadius: 'var(--radius-md)' }} />
-          ))
-        ) : notifications.length === 0 ? (
-          <div className="empty-state" style={{ padding: '60px 0' }}>
-            <div className="empty-state-icon"><Bell size={32} /></div>
-            <h3>Hakuna arifa</h3>
-            <p>Arifa zitaonekana hapa kuhusu stock, uhamisho, na mauzo makubwa</p>
-          </div>
-        ) : notifications.map(n => (
-          <NotificationCard
-            key={n.id}
-            notification={n}
-            onRead={() => markRead(n.id)}
-            onDelete={() => removeNotification(n.id)}
-          />
-        ))}
+      <div className={`message-shell ${selected ? 'message-open' : ''}`}>
+        <div className="message-list">
+          {loading ? (
+            [...Array(5)].map((_, i) => (
+              <div key={i} className="skeleton" style={{ height: 72, borderRadius: 'var(--radius-md)', margin: 8 }} />
+            ))
+          ) : notifications.length === 0 ? (
+            <div className="empty-state" style={{ padding: '60px 0' }}>
+              <div className="empty-state-icon"><Bell size={32} /></div>
+              <h3>Hakuna arifa</h3>
+              <p>Arifa zitaonekana hapa kuhusu stock, uhamisho, na mauzo makubwa</p>
+            </div>
+          ) : notifications.map(n => (
+            <NotificationCard
+              key={n.id}
+              notification={n}
+              active={n.id === selectedId}
+              onOpen={() => openNotification(n.id)}
+              onRead={() => markRead(n.id)}
+              onDelete={() => removeNotification(n.id)}
+            />
+          ))}
+        </div>
+        <div className="message-reader">
+          {selected ? (
+            <>
+              <button type="button" className="message-back" onClick={() => setSelectedId(null)}>Rudi</button>
+              <div className="message-reader-kicker">{NOTIF_LABELS[selected.type] ?? selected.type}</div>
+              <div className="message-reader-time">{formatDateTime(selected.created_at)}</div>
+              <div className="chat-bubbles">
+                <div className="bubble bubble-theirs">
+                  <p>{selected.message}</p>
+                  <span>{formatDateTime(selected.created_at)}</span>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="message-placeholder">
+              <Bell size={28} />
+              <p>Chagua arifa ili kuisoma</p>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )

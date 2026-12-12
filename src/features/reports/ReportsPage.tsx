@@ -156,7 +156,12 @@ export function ReportsPage() {
     setStockMoney(stock)
     setWeekPoints([...weekSales.entries()].map(([key, value]) => ({ label: key.slice(8), value })))
     setMonthPoints([...monthSales.entries()].map(([key, value]) => ({ label: key.slice(8), value })))
-    setFrequent([...products.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 8))
+    setFrequent(
+      [...products.values()]
+        .filter(item => item.quantity >= 5)
+        .sort((a, b) => b.quantity - a.quantity)
+        .slice(0, 5)
+    )
     setMonthLoading(false)
   }
 
@@ -475,7 +480,7 @@ export function ReportsPage() {
           <div className="card-panel-header"><h2 style={{ fontSize: '0.95rem' }}>Bidhaa zinazouzwa mara nyingi</h2></div>
           <div className="card-panel-body">
             {monthLoading ? 'Inapakia...' : frequent.length === 0 ? (
-              <div className="text-sm text-muted">Bado hakuna mauzo mwezi huu</div>
+              <div className="text-sm text-muted">Hakuna bidhaa iliyouzwa mara 5 au zaidi mwezi huu</div>
             ) : frequent.map(item => (
               <div key={item.name} className="list-row">
                 <div>

@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Package, Boxes, ArrowLeftRight, ShoppingCart,
   FileText, Smartphone, Users, Truck, Receipt, BarChart3,
-  Bell, Settings, GitBranch, ClipboardList, LogOut, ChevronDown
+  Bell, Settings, GitBranch, ClipboardList, LogOut, ChevronDown, MessageCircle
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { BrandMark } from '../BrandMark'
@@ -31,6 +31,7 @@ const NAV_ITEMS = [
   { label: 'Ripoti', path: '/ripoti', icon: BarChart3, roles: ['OWNER_ADMIN','MANAGER'] },
   { label: 'Ukaguzi', path: '/ukaguzi', icon: ClipboardList, roles: ['OWNER_ADMIN'] },
   { section: 'Akaunti' },
+  { label: 'Mazungumzo', path: '/mazungumzo', icon: MessageCircle, roles: ['OWNER_ADMIN','MANAGER','CASHIER','STOREKEEPER','MPESA_AGENT'] },
   { label: 'Arifa', path: '/arifa', icon: Bell, roles: ['OWNER_ADMIN','MANAGER','CASHIER','STOREKEEPER','MPESA_AGENT'] },
   { label: 'Mipangilio', path: '/mipangilio', icon: Settings, roles: ['OWNER_ADMIN','MANAGER'] },
 ]

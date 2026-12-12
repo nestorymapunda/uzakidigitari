@@ -29,6 +29,7 @@ import { ExpensesPage } from './features/expenses/ExpensesPage'
 import { EmployeesPage } from './features/employees/EmployeesPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { NotificationsPage } from './features/notifications/NotificationsPage'
+import { ChatPage } from './features/chat/ChatPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { AuditPage } from './features/audit/AuditPage'
 import { BranchesPage } from './features/settings/BranchesPage'
@@ -79,6 +80,7 @@ export default function App() {
               <Route path="/wafanyakazi" element={<EmployeesPage />} />
               <Route path="/ripoti" element={<ReportsPage />} />
               <Route path="/arifa" element={<NotificationsPage />} />
+              <Route path="/mazungumzo" element={<ChatPage />} />
               <Route path="/mipangilio" element={<SettingsPage />} />
               <Route path="/matawi" element={<BranchesPage />} />
               <Route path="/ukaguzi" element={<AuditPage />} />
