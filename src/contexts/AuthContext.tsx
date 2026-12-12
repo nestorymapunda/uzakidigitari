@@ -43,24 +43,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       else setLoading(false)
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        setSession(session)
-        setUser(session?.user ?? null)
-        if (event === 'TOKEN_REFRESHED' || event === 'PASSWORD_RECOVERY') return
-        if (session?.user && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'USER_UPDATED')) {
-          await loadUserData(session.user.id)
-        } else if (!session?.user) {
-          setBusinesses([])
-          setBranches([])
-          setActiveBusiness(null)
-          setActiveBranch(null)
-          setMyMembership(null)
-          setProfile(null)
-          setLoading(false)
-        }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      setSession(session)
+      setUser(session?.user ?? null)
+      if (event === 'TOKEN_REFRESHED' || event === 'PASSWORD_RECOVERY') return
+      if (!session?.user) {
+        setBusinesses([])
+        setBranches([])
+        setActiveBusiness(null)
+        setActiveBranch(null)
+        setMyMembership(null)
+        setProfile(null)
+        setLoading(false)
+        return
       }
-    )
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'USER_UPDATED') {
+        const userId = session.user.id
+        window.setTimeout(() => { void loadUserData(userId) }, 0)
+      }
+    })
     return () => subscription.unsubscribe()
   }, [])
 
@@ -73,6 +74,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const graceMs = 60 * 1000
     idleRef.current = { last: Date.now(), warningAt: 0 }
     setIdleWarning(false)
+    const endSession = () => {
+      void supabase.auth.signOut()
+      localStorage.removeItem('uza_active_business')
+    }
     const markActive = () => {
       const state = idleRef.current
       state.last = Date.now()
@@ -81,32 +86,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setIdleWarning(false)
       }
     }
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') return
+      const state = idleRef.current
+      const away = Date.now() - state.last
+      if (away >= idleMs + graceMs) {
+        endSession()
+        return
+      }
+      if (away >= idleMs) {
+        state.warningAt = Date.now()
+        setIdleWarning(true)
+        return
+      }
+      markActive()
+    }
     const events = ['pointerdown', 'pointermove', 'mousemove', 'keydown', 'keyup', 'touchstart', 'touchmove', 'wheel', 'scroll', 'click', 'input', 'change'] as const
     for (const event of events) {
       window.addEventListener(event, markActive, { capture: true, passive: true })
     }
+    document.addEventListener('visibilitychange', onVisibility)
     const timer = window.setInterval(() => {
       const now = Date.now()
       const state = idleRef.current
-      if (now - state.last < idleMs) {
-        if (state.warningAt) {
-          state.warningAt = 0
-          setIdleWarning(false)
-        }
+      const visible = document.visibilityState === 'visible'
+      if (visible && !state.warningAt) {
+        state.last = now
         return
       }
-      if (!state.warningAt) {
-        state.warningAt = now
-        setIdleWarning(true)
+      if (visible && state.warningAt && now - state.warningAt >= graceMs) {
+        endSession()
         return
       }
-      if (now - state.warningAt >= graceMs && now - state.last >= idleMs) {
-        void supabase.auth.signOut()
-        localStorage.removeItem('uza_active_business')
-      }
+      if (!visible && now - state.last >= idleMs + graceMs) endSession()
     }, 5000)
     return () => {
       window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
       for (const event of events) window.removeEventListener(event, markActive, { capture: true })
     }
   }, [user?.id])

@@ -48,20 +48,38 @@ export function DashboardPage() {
   const [rangeTo, setRangeTo] = useState('')
   const [rangeTotal, setRangeTotal] = useState(0)
   const [rangeLoading, setRangeLoading] = useState(false)
-  const [retailValue, setRetailValue] = useState(0)
+  const [saleStockValue, setSaleStockValue] = useState(0)
+  const [stockCostValue, setStockCostValue] = useState(0)
 
   useEffect(() => {
     if (!activeBusiness || !activeBranch) return
-    supabase
-      .from('inventory')
-      .select('quantity_on_hand, products(sale_price)')
-      .eq('branch_id', activeBranch.id)
-      .then(({ data }) => {
-        const sum = (data ?? []).reduce((total, row: any) => {
-          return total + Number(row.quantity_on_hand || 0) * Number(row.products?.sale_price || 0)
-        }, 0)
-        setRetailValue(sum)
-      })
+    let cancelled = false
+    Promise.all([
+      supabase
+        .from('products')
+        .select('id, sale_price')
+        .eq('business_id', activeBusiness.id)
+        .eq('is_active', true),
+      supabase
+        .from('inventory')
+        .select('product_id, quantity_on_hand, products(cost_price)')
+        .eq('branch_id', activeBranch.id),
+    ]).then(([productsResult, inventoryResult]) => {
+      if (cancelled) return
+      const quantities: Record<string, number> = {}
+      let stockCost = 0
+      for (const row of inventoryResult.data ?? []) {
+        const quantity = Number(row.quantity_on_hand || 0)
+        quantities[row.product_id] = quantity
+        stockCost += quantity * Number((row as { products?: { cost_price?: number } }).products?.cost_price || 0)
+      }
+      const saleTotal = (productsResult.data ?? []).reduce((sum, product) => {
+        return sum + (quantities[product.id] ?? 0) * Number(product.sale_price || 0)
+      }, 0)
+      setSaleStockValue(saleTotal)
+      setStockCostValue(stockCost)
+    })
+    return () => { cancelled = true }
   }, [activeBusiness?.id, activeBranch?.id])
 
   function localDate(date: Date) {
@@ -308,7 +326,7 @@ export function DashboardPage() {
           Mauzo ya Mwezi
         </button>
         <button type="button" className="btn btn-secondary" onClick={() => setSalesPanel('profit')}>
-          Net profit {formatTZS(retailValue - (kpis?.stockValue ?? 0))}
+          Net profit {formatTZS(saleStockValue - stockCostValue)}
         </button>
       </div>
 
@@ -334,8 +352,8 @@ export function DashboardPage() {
       {salesPanel === 'profit' && (
         <div className="card-panel sales-range-panel">
           <div className="sales-total">
-            <span>Idadi × bei ya kuuza ({formatTZS(retailValue)}) ukiondoa thamani ya stock ({formatTZS(kpis?.stockValue ?? 0)})</span>
-            <strong>{formatTZS(retailValue - (kpis?.stockValue ?? 0))}</strong>
+            <span>Idadi x Bei ya Kuuza ({formatTZS(saleStockValue)}) ukiondoa Thamani ya Stock ({formatTZS(stockCostValue)})</span>
+            <strong>{formatTZS(saleStockValue - stockCostValue)}</strong>
           </div>
         </div>
       )}
