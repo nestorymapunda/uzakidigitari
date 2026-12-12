@@ -25,6 +25,7 @@ const ROUTE_ACCESS: { prefix: string; roles: AppRole[] }[] = [
   { prefix: '/ripoti', roles: ['OWNER_ADMIN', 'MANAGER'] },
   { prefix: '/ukaguzi', roles: ['OWNER_ADMIN'] },
   { prefix: '/arifa', roles: ALL_ROLES },
+  { prefix: '/mazungumzo', roles: ALL_ROLES },
   { prefix: '/mipangilio', roles: ['OWNER_ADMIN', 'MANAGER'] },
   { prefix: '/onboarding', roles: ['OWNER_ADMIN'] },
 ]
