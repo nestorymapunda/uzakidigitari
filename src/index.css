@@ -555,6 +555,13 @@ tbody td {
 }
 
 tbody tr:last-child td { border-bottom: none; }
+tfoot td {
+  padding: 13px 16px;
+  border-top: 2px solid var(--color-border);
+  background: var(--color-surface-2);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
 tbody tr { transition: background 0.12s var(--ease-out); }
 tbody tr:hover { background: var(--color-brand-xlight); }
 
@@ -1800,10 +1807,10 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 
 .idle-banner {
   position: fixed;
-  left: 16px;
+  top: 16px;
   right: 16px;
-  bottom: 16px;
-  z-index: 80;
+  z-index: 90;
+  width: min(340px, calc(100vw - 32px));
   padding: 14px 16px;
   border-radius: 14px;
   background: #10261d;
