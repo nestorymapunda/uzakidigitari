@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatDateTime } from '../../lib/utils'
-import { Bell, Check, CheckCheck } from 'lucide-react'
+import { Bell, Check, CheckCheck, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import type { Notification } from '../../lib/types'
 
@@ -11,6 +11,83 @@ const NOTIF_ICONS: Record<string, string> = {
   TRANSFER_PENDING: '🔄',
   TRANSFER_RECEIVED: '✅',
   LARGE_SALE: '💰',
+}
+
+function NotificationCard({
+  notification: n,
+  onRead,
+  onDelete,
+}: {
+  notification: Notification
+  onRead: () => void
+  onDelete: () => void
+}) {
+  const startX = useRef<number | null>(null)
+  const [offset, setOffset] = useState(0)
+
+  return (
+    <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--radius-md)' }}>
+      <div style={{
+        position: 'absolute', inset: 0, background: '#b91c1c', color: '#fff',
+        display: 'flex', alignItems: 'center', paddingLeft: 16, fontWeight: 700,
+      }}>
+        Futa
+      </div>
+      <div
+        style={{
+          display: 'flex', gap: 14, alignItems: 'flex-start',
+          padding: 16, borderRadius: 'var(--radius-md)',
+          background: n.is_read ? 'var(--color-surface)' : 'var(--color-brand-alpha)',
+          border: `1.5px solid ${n.is_read ? 'var(--color-border)' : 'var(--color-brand)30'}`,
+          transform: `translateX(${offset}px)`,
+          position: 'relative',
+          touchAction: 'pan-y',
+        }}
+        onPointerDown={event => {
+          if ((event.target as HTMLElement).closest('button')) return
+          startX.current = event.clientX
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }}
+        onPointerMove={event => {
+          if (startX.current == null) return
+          const delta = event.clientX - startX.current
+          setOffset(delta > 0 ? Math.min(delta, 140) : 0)
+        }}
+        onPointerUp={() => {
+          if (offset > 80) onDelete()
+          startX.current = null
+          setOffset(0)
+        }}
+        onPointerCancel={() => {
+          startX.current = null
+          setOffset(0)
+        }}
+      >
+        <span style={{ fontSize: '1.25rem', flexShrink: 0 }}>{NOTIF_ICONS[n.type] ?? '🔔'}</span>
+        <div style={{ flex: 1 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-brand)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+              {NOTIF_LABELS[n.type] ?? n.type}
+            </span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
+              {formatDateTime(n.created_at)}
+            </span>
+          </div>
+          <p style={{ margin: '4px 0 0', fontSize: '0.875rem', color: 'var(--color-text)' }}>{n.message}</p>
+        </div>
+        {!n.is_read && (
+          <button className="btn btn-ghost btn-sm btn-icon" onClick={onRead}
+            title="Asha arifa" style={{ flexShrink: 0, color: 'var(--color-brand)' }}>
+            <Check size={16} />
+          </button>
+        )}
+        <button className="btn btn-ghost btn-sm btn-icon" onClick={onDelete}
+          title="Futa arifa" style={{ flexShrink: 0, color: 'var(--color-danger)' }}>
+          <Trash2 size={16} />
+        </button>
+      </div>
+    </div>
+  )
 }
 
 const NOTIF_LABELS: Record<string, string> = {
@@ -49,6 +126,12 @@ export function NotificationsPage() {
   async function markRead(id: string) {
     await supabase.from('notifications').update({ is_read: true }).eq('id', id)
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n))
+  }
+
+  async function removeNotification(id: string) {
+    const { error } = await supabase.from('notifications').delete().eq('id', id)
+    if (error) toast.error('Imeshindwa kufuta arifa')
+    else setNotifications(prev => prev.filter(item => item.id !== id))
   }
 
   async function markAllRead() {
@@ -108,33 +191,12 @@ export function NotificationsPage() {
             <p>Arifa zitaonekana hapa kuhusu stock, uhamisho, na mauzo makubwa</p>
           </div>
         ) : notifications.map(n => (
-          <div key={n.id}
-            style={{
-              display: 'flex', gap: 14, alignItems: 'flex-start',
-              padding: 16, borderRadius: 'var(--radius-md)',
-              background: n.is_read ? 'var(--color-surface)' : 'var(--color-brand-alpha)',
-              border: `1.5px solid ${n.is_read ? 'var(--color-border)' : 'var(--color-brand)30'}`,
-              transition: 'all 0.12s',
-            }}>
-            <span style={{ fontSize: '1.25rem', flexShrink: 0 }}>{NOTIF_ICONS[n.type] ?? '🔔'}</span>
-            <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-brand)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                  {NOTIF_LABELS[n.type] ?? n.type}
-                </span>
-                <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                  {formatDateTime(n.created_at)}
-                </span>
-              </div>
-              <p style={{ margin: '4px 0 0', fontSize: '0.875rem', color: 'var(--color-text)' }}>{n.message}</p>
-            </div>
-            {!n.is_read && (
-              <button className="btn btn-ghost btn-sm btn-icon" onClick={() => markRead(n.id)}
-                title="Asha arifa" style={{ flexShrink: 0, color: 'var(--color-brand)' }}>
-                <Check size={16} />
-              </button>
-            )}
-          </div>
+          <NotificationCard
+            key={n.id}
+            notification={n}
+            onRead={() => markRead(n.id)}
+            onDelete={() => removeNotification(n.id)}
+          />
         ))}
       </div>
     </div>

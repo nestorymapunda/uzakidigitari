@@ -154,8 +154,20 @@ export function ProductsPage() {
     try {
       // Destructure to exclude initial_stock from the product payload
       const { initial_stock, ...productData } = data
+      const name = data.name.trim()
+      if (!name) throw new Error('Jina la bidhaa linahitajika')
+      const { data: existingNames } = await supabase
+        .from('products')
+        .select('id, name')
+        .eq('business_id', activeBusiness!.id)
+        .eq('is_active', true)
+      const duplicate = (existingNames ?? []).some(row =>
+        row.id !== editProduct?.id && row.name.trim().toLowerCase() === name.toLowerCase()
+      )
+      if (duplicate) throw new Error('Bidhaa yenye jina hilo tayari ipo. Tumia jina tofauti.')
       const payload = {
         ...productData,
+        name,
         unit: editProduct?.unit || 'kipande',
         reorder_level: editProduct ? data.reorder_level ?? 0 : 0,
       }
@@ -213,13 +225,21 @@ export function ProductsPage() {
   }
 
   async function deleteProduct(p: Product) {
-    if (!confirm(`Futa bidhaa "${p.name}"? Hatua hii haiwezi kutenduliwa.`)) return
+    if (!confirm(`Futa bidhaa "${p.name}"? Itaondolewa pia kwenye stock.`)) return
+    const { error: stockError } = await supabase
+      .from('inventory')
+      .delete()
+      .eq('product_id', p.id)
+    if (stockError) {
+      toast.error('Hitilafu ya kufuta stock')
+      return
+    }
     const { error } = await supabase
       .from('products')
-      .update({ is_active: false })
+      .update({ is_active: false, updated_at: new Date().toISOString() })
       .eq('id', p.id)
     if (error) toast.error('Hitilafu ya kufuta')
-    else { toast.success('Bidhaa imefutwa'); loadProducts() }
+    else { toast.success('Bidhaa imefutwa kwenye bidhaa na stock'); loadProducts() }
   }
 
   const filtered = products.filter(p =>

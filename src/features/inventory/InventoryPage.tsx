@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatTZS, STOCK_STATUS_LABELS } from '../../lib/utils'
-import { Search, Plus } from 'lucide-react'
-import { useForm } from 'react-hook-form'
+import { Search, Plus, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export function InventoryPage() {
@@ -11,8 +10,9 @@ export function InventoryPage() {
   const [inventory, setInventory] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [adjModal, setAdjModal] = useState<any>(null)
-  const { register, handleSubmit, reset } = useForm<{ quantity: number; note: string }>()
+  const [editItem, setEditItem] = useState<any>(null)
+  const [editForm, setEditForm] = useState({ name: '', cost_price: 0, sale_price: 0, quantity: 0 })
+  const [savingEdit, setSavingEdit] = useState(false)
 
   useEffect(() => {
     if (activeBusiness && activeBranch) load()
@@ -22,32 +22,94 @@ export function InventoryPage() {
     setLoading(true)
     const { data } = await supabase
       .from('inventory')
-      .select('*, products(name, cost_price, sale_price, reorder_level, sku)')
+      .select('*, products(name, cost_price, sale_price, reorder_level, sku, is_active)')
       .eq('branch_id', activeBranch!.id)
       .order('quantity_on_hand')
-    setInventory(data ?? [])
+    const rows = data ?? []
+    const removed = rows.filter((row: any) => row.products && row.products.is_active === false)
+    if (removed.length > 0) {
+      await supabase.from('inventory').delete().in('id', removed.map((row: any) => row.id))
+    }
+    setInventory(rows.filter((row: any) => !row.products || row.products.is_active !== false))
     setLoading(false)
   }
 
-  async function adjustStock(data: { quantity: number; note: string }) {
-    if (!adjModal) return
+  function openEdit(item: any) {
+    setEditItem(item)
+    setEditForm({
+      name: item.products?.name ?? '',
+      cost_price: Number(item.products?.cost_price ?? 0),
+      sale_price: Number(item.products?.sale_price ?? 0),
+      quantity: Number(item.quantity_on_hand ?? 0),
+    })
+  }
+
+  async function nameTaken(name: string, productId: string) {
+    const { data } = await supabase
+      .from('products')
+      .select('id, name')
+      .eq('business_id', activeBusiness!.id)
+      .eq('is_active', true)
+    return (data ?? []).some((row: { id: string; name: string }) =>
+      row.id !== productId && row.name.trim().toLowerCase() === name.trim().toLowerCase()
+    )
+  }
+
+  async function saveEdit(event: FormEvent) {
+    event.preventDefault()
+    if (!editItem) return
+    const name = editForm.name.trim()
+    if (!name) {
+      toast.error('Jina la bidhaa linahitajika')
+      return
+    }
+    if (await nameTaken(name, editItem.product_id)) {
+      toast.error('Bidhaa yenye jina hilo tayari ipo. Tumia jina tofauti.')
+      return
+    }
+    setSavingEdit(true)
+    const { error: productError } = await supabase
+      .from('products')
+      .update({
+        name,
+        cost_price: Number(editForm.cost_price),
+        sale_price: Number(editForm.sale_price),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', editItem.product_id)
+    if (productError) {
+      toast.error('Hitilafu ya kusasisha bidhaa')
+      setSavingEdit(false)
+      return
+    }
     const { error } = await supabase
       .from('inventory')
-      .update({ quantity_on_hand: data.quantity, updated_at: new Date().toISOString() })
-      .eq('id', adjModal.id)
-    if (error) toast.error('Hitilafu ya usasishaji')
+      .update({ quantity_on_hand: Number(editForm.quantity), updated_at: new Date().toISOString() })
+      .eq('id', editItem.id)
+    setSavingEdit(false)
+    if (error) toast.error('Hitilafu ya usasishaji wa stock')
     else {
-      // Log adjustment
-      await supabase.from('audit_logs').insert({
-        business_id: activeBusiness!.id,
-        action: 'STOCK_ADJUSTED',
-        table_name: 'inventory',
-        record_id: adjModal.id,
-        old_data: { quantity: adjModal.quantity_on_hand },
-        new_data: { quantity: data.quantity, note: data.note },
-      })
-      toast.success('Stock imesasishwa')
-      setAdjModal(null)
+      toast.success('Bidhaa na stock zimesasishwa')
+      setEditItem(null)
+      load()
+    }
+  }
+
+  async function deleteStockItem(item: any) {
+    const name = item.products?.name ?? 'bidhaa'
+    if (!confirm(`Futa "${name}"? Itaondolewa pia kwenye bidhaa.`)) return
+    const { error: stockError } = await supabase.from('inventory').delete().eq('product_id', item.product_id)
+    if (stockError) {
+      toast.error('Hitilafu ya kufuta stock')
+      return
+    }
+    const { error } = await supabase
+      .from('products')
+      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .eq('id', item.product_id)
+    if (error) toast.error('Hitilafu ya kufuta bidhaa')
+    else {
+      toast.success('Imeondolewa kwenye stock na bidhaa')
       load()
     }
   }
@@ -61,7 +123,7 @@ export function InventoryPage() {
 
   // Products without inventory records
   async function loadMissing() {
-    const { data: allProducts } = await supabase.from('products').select('id').eq('business_id', activeBusiness!.id)
+    const { data: allProducts } = await supabase.from('products').select('id').eq('business_id', activeBusiness!.id).eq('is_active', true)
     const existing = new Set(inventory.map((i: any) => i.product_id))
     const missing = (allProducts ?? []).filter((p: any) => !existing.has(p.id))
     for (const p of missing) await addToInventory(p.id)
@@ -141,9 +203,12 @@ export function InventoryPage() {
                 <td>{stockBadge(item.quantity_on_hand)}</td>
                 <td>{formatTZS(item.quantity_on_hand * (item.products?.cost_price ?? 0))}</td>
                 <td>
-                  <button className="btn btn-secondary btn-sm" onClick={() => { setAdjModal(item); reset({ quantity: item.quantity_on_hand }) }}>
-                    Rekebisha
-                  </button>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button className="btn btn-secondary btn-sm" onClick={() => openEdit(item)}>Hariri</button>
+                    <button className="btn btn-ghost btn-sm btn-icon" title="Futa" onClick={() => deleteStockItem(item)} style={{ color: 'var(--color-danger)' }}>
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -152,28 +217,37 @@ export function InventoryPage() {
       </div>
 
       {/* Adjust modal */}
-      {adjModal && (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setAdjModal(null)}>
-          <div className="modal" style={{ maxWidth: 400 }}>
+      {editItem && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setEditItem(null)}>
+          <div className="modal" style={{ maxWidth: 440 }}>
             <div className="modal-header">
-              <h2 style={{ fontSize: '1rem' }}>Rekebisha Stock: {adjModal.products?.name}</h2>
+              <h2 style={{ fontSize: '1rem' }}>Hariri bidhaa na stock</h2>
             </div>
-            <form onSubmit={handleSubmit(adjustStock)}>
+            <form onSubmit={saveEdit}>
               <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div className="form-group">
-                  <label className="form-label">Kiasi kipya *</label>
-                  <input className="form-control" type="number" step="any"
-                    {...register('quantity', { required: true, valueAsNumber: true })} />
+                  <label className="form-label">Jina la bidhaa *</label>
+                  <input className="form-control" value={editForm.name} onChange={e => setEditForm(form => ({ ...form, name: e.target.value }))} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Sababu ya marekebisho</label>
-                  <input className="form-control" placeholder="Mfano: Kuhesabu upya stock"
-                    {...register('note')} />
+                  <label className="form-label">Bei ya ununuzi</label>
+                  <input className="form-control" type="number" min={0} step="any" value={editForm.cost_price}
+                    onChange={e => setEditForm(form => ({ ...form, cost_price: Number(e.target.value) }))} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Bei ya kuuza</label>
+                  <input className="form-control" type="number" min={0} step="any" value={editForm.sale_price}
+                    onChange={e => setEditForm(form => ({ ...form, sale_price: Number(e.target.value) }))} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Idadi ya stock *</label>
+                  <input className="form-control" type="number" min={0} step="any" value={editForm.quantity}
+                    onChange={e => setEditForm(form => ({ ...form, quantity: Number(e.target.value) }))} />
                 </div>
               </div>
               <div className="modal-footer">
-                <button type="button" className="btn btn-secondary" onClick={() => setAdjModal(null)}>Ghairi</button>
-                <button type="submit" className="btn btn-primary">Hifadhi</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setEditItem(null)}>Ghairi</button>
+                <button type="submit" className="btn btn-primary" disabled={savingEdit}>{savingEdit ? 'Inahifadhi...' : 'Hifadhi'}</button>
               </div>
             </form>
           </div>

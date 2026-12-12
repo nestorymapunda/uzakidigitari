@@ -38,6 +38,8 @@ export function PosPage() {
   const [cart, setCart] = useState<Cart>(emptyCart())
   const [customers, setCustomers] = useState<Customer[]>([])
   const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [saleProduct, setSaleProduct] = useState<ProductWithStock | null>(null)
+  const [saleQty, setSaleQty] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [loading, setLoading] = useState(true)
@@ -78,32 +80,38 @@ export function PosPage() {
     setLoading(false)
   }
 
-  function addToCart(product: ProductWithStock) {
+  function openSale(product: ProductWithStock) {
+    const existing = cart.items.find(item => item.product_id === product.id)
+    setSaleProduct(product)
+    setSaleQty(existing?.quantity ?? 1)
+  }
+
+  function confirmSale() {
+    if (!saleProduct) return
+    const quantity = Math.floor(Number(saleQty))
+    if (quantity < 1) {
+      toast.error('Idadi iwe angalau 1')
+      return
+    }
+    if (quantity > saleProduct.quantity_on_hand) {
+      toast.error('Stock haitoshi')
+      return
+    }
     setCart(prev => {
-      const existing = prev.items.find(i => i.product_id === product.id)
-      let newItems: CartItem[]
-      if (existing) {
-        if (existing.quantity >= product.quantity_on_hand) {
-          toast.error('Stock haitoshi')
-          return prev
-        }
-        newItems = prev.items.map(i =>
-          i.product_id === product.id
-            ? { ...i, quantity: i.quantity + 1, line_total: (i.quantity + 1) * i.unit_price }
-            : i
-        )
-      } else {
-        newItems = [...prev.items, {
-          product_id: product.id,
-          product_name: product.name,
-          unit_price: product.sale_price,
-          quantity: 1,
-          line_total: product.sale_price,
-        }]
-      }
+      const newItems = [
+        ...prev.items.filter(item => item.product_id !== saleProduct.id),
+        {
+          product_id: saleProduct.id,
+          product_name: saleProduct.name,
+          unit_price: saleProduct.sale_price,
+          quantity,
+          line_total: quantity * saleProduct.sale_price,
+        },
+      ]
       const { subtotal, total } = calcCart(newItems, prev.discount)
       return { ...prev, items: newItems, subtotal, total, cash_amount: total }
     })
+    setSaleProduct(null)
   }
 
   function removeFromCart(productId: string) {
@@ -247,7 +255,7 @@ export function PosPage() {
             {filtered.map(p => {
               const inCart = cart.items.find(i => i.product_id === p.id)
               return (
-                <button key={p.id} onClick={() => addToCart(p)}
+                <button key={p.id} onClick={() => openSale(p)}
                   style={{
                     background: inCart ? 'var(--color-brand-alpha)' : 'var(--color-surface)',
                     border: inCart ? '2px solid var(--color-brand)' : '1.5px solid var(--color-border)',
@@ -364,6 +372,38 @@ export function PosPage() {
           </div>
         )}
       </div>
+
+      {saleProduct && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setSaleProduct(null)}>
+          <div className="modal" style={{ maxWidth: 420 }}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: '1.05rem' }}>{saleProduct.name}</h2>
+              <button className="btn btn-ghost btn-icon" onClick={() => setSaleProduct(null)}><X size={20} /></button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <p style={{ margin: 0, color: 'var(--color-text-muted)' }}>
+                Bei: {formatTZS(saleProduct.sale_price)} · Baki: {saleProduct.quantity_on_hand} {saleProduct.unit}
+              </p>
+              <div className="form-group">
+                <label className="form-label">Idadi ya kuuza</label>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <button type="button" className="btn btn-secondary btn-icon" onClick={() => setSaleQty(qty => Math.max(1, qty - 1))}><Minus size={16} /></button>
+                  <input className="form-control" type="number" min={1} max={saleProduct.quantity_on_hand} value={saleQty}
+                    onChange={e => setSaleQty(Number(e.target.value))} style={{ textAlign: 'center' }} />
+                  <button type="button" className="btn btn-secondary btn-icon" onClick={() => setSaleQty(qty => Math.min(saleProduct.quantity_on_hand, qty + 1))}><Plus size={16} /></button>
+                </div>
+              </div>
+              <div style={{ fontWeight: 800, fontSize: '1.15rem', color: 'var(--color-brand)' }}>
+                Jumla: {formatTZS(Math.max(0, saleQty) * saleProduct.sale_price)}
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={() => setSaleProduct(null)}>Ghairi</button>
+              <button type="button" className="btn btn-primary" onClick={confirmSale}>Ongeza kwenye mauzo</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Checkout Modal */}
       {checkoutOpen && (
