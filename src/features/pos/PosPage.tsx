@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatTZS, PAYMENT_METHOD_LABELS } from '../../lib/utils'
-import { Search, Plus, Minus, Trash2, ShoppingCart, X, Check } from 'lucide-react'
+import { Search, Plus, Minus, X, Check } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
 import type { Product, Cart, CartItem, Customer } from '../../lib/types'
@@ -97,44 +97,17 @@ export function PosPage() {
       toast.error('Stock haitoshi')
       return
     }
-    setCart(prev => {
-      const newItems = [
-        ...prev.items.filter(item => item.product_id !== saleProduct.id),
-        {
-          product_id: saleProduct.id,
-          product_name: saleProduct.name,
-          unit_price: saleProduct.sale_price,
-          quantity,
-          line_total: quantity * saleProduct.sale_price,
-        },
-      ]
-      const { subtotal, total } = calcCart(newItems, prev.discount)
-      return { ...prev, items: newItems, subtotal, total, cash_amount: total }
-    })
+    const newItems = [{
+      product_id: saleProduct.id,
+      product_name: saleProduct.name,
+      unit_price: saleProduct.sale_price,
+      quantity,
+      line_total: quantity * saleProduct.sale_price,
+    }]
+    const { subtotal, total } = calcCart(newItems, 0)
+    setCart(prev => ({ ...prev, items: newItems, subtotal, discount: 0, total, cash_amount: total }))
     setSaleProduct(null)
-  }
-
-  function removeFromCart(productId: string) {
-    setCart(prev => {
-      const newItems = prev.items.filter(i => i.product_id !== productId)
-      const { subtotal, total } = calcCart(newItems, prev.discount)
-      return { ...prev, items: newItems, subtotal, total, cash_amount: total }
-    })
-  }
-
-  function changeQty(productId: string, delta: number) {
-    setCart(prev => {
-      const prod = products.find(p => p.id === productId)
-      const newItems = prev.items.map(i => {
-        if (i.product_id !== productId) return i
-        const newQty = i.quantity + delta
-        if (newQty <= 0) return i
-        if (prod && newQty > prod.quantity_on_hand) { toast.error('Stock haitoshi'); return i }
-        return { ...i, quantity: newQty, line_total: newQty * i.unit_price }
-      })
-      const { subtotal, total } = calcCart(newItems, prev.discount)
-      return { ...prev, items: newItems, subtotal, total, cash_amount: total }
-    })
+    setCheckoutOpen(true)
   }
 
   function setDiscount(val: number) {
@@ -151,7 +124,7 @@ export function PosPage() {
   }
 
   async function submitSale() {
-    if (cart.items.length === 0) { toast.error('Kasha ni tupu'); return }
+    if (cart.items.length === 0) { toast.error('Chagua bidhaa kwanza'); return }
     if (cart.payment_method === 'DENI' && !cart.customer_id) {
       toast.error('Chagua mteja kwa malipo ya deni'); return
     }
@@ -218,8 +191,6 @@ export function PosPage() {
     return matchSearch && matchCat
   })
 
-  const cartTotal = cart.items.length
-
   return (
     <div style={{ display: 'flex', gap: 0, height: 'calc(100vh - 64px)', overflow: 'hidden' }}>
       {/* Product Grid */}
@@ -253,22 +224,14 @@ export function PosPage() {
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
             {filtered.map(p => {
-              const inCart = cart.items.find(i => i.product_id === p.id)
               return (
                 <button key={p.id} onClick={() => openSale(p)}
                   style={{
-                    background: inCart ? 'var(--color-brand-alpha)' : 'var(--color-surface)',
-                    border: inCart ? '2px solid var(--color-brand)' : '1.5px solid var(--color-border)',
+                    background: 'var(--color-surface)',
+                    border: '1.5px solid var(--color-border)',
                     borderRadius: 'var(--radius-md)', padding: '12px 10px', cursor: 'pointer',
                     textAlign: 'left', transition: 'all 0.12s ease', position: 'relative',
                   }}>
-                  {inCart && (
-                    <span style={{
-                      position: 'absolute', top: 6, right: 6, background: 'var(--color-brand)',
-                      color: '#fff', borderRadius: '50%', width: 20, height: 20,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700,
-                    }}>{inCart.quantity}</span>
-                  )}
                   <div style={{ fontWeight: 600, fontSize: '0.8125rem', marginBottom: 4, lineHeight: 1.3, color: 'var(--color-text)' }}>
                     {p.name}
                   </div>
@@ -286,89 +249,6 @@ export function PosPage() {
                 Hakuna bidhaa zinazopatikana kwenye tawi hili
               </div>
             )}
-          </div>
-        )}
-      </div>
-
-      {/* Cart Panel */}
-      <div style={{
-        width: 340, borderLeft: '1.5px solid var(--color-border)', display: 'flex', flexDirection: 'column',
-        background: 'var(--color-surface)', flexShrink: 0,
-      }}>
-        <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontFamily: 'var(--font-heading)' }}>
-            <ShoppingCart size={18} /> Kasha ({cartTotal} bidhaa)
-          </div>
-          {cartTotal > 0 && (
-            <button className="btn btn-ghost btn-sm" onClick={clearCart} style={{ color: 'var(--color-danger)' }}>
-              <X size={14} /> Futa
-            </button>
-          )}
-        </div>
-
-        {/* Cart Items */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '8px 0' }}>
-          {cart.items.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--color-text-muted)' }}>
-              <ShoppingCart size={32} style={{ opacity: 0.3, marginBottom: 8 }} />
-              <p style={{ fontSize: '0.875rem' }}>Bonyeza bidhaa kuongeza kwa kasha</p>
-            </div>
-          ) : (
-            cart.items.map(item => (
-              <div key={item.product_id} style={{
-                padding: '10px 16px', borderBottom: '1px solid var(--color-border)',
-                display: 'flex', alignItems: 'center', gap: 8
-              }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, fontSize: '0.8125rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {item.product_name}
-                  </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
-                    {formatTZS(item.unit_price)} × {item.quantity}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <button className="btn btn-ghost btn-icon" style={{ width: 24, height: 24, padding: 0 }}
-                    onClick={() => changeQty(item.product_id, -1)}><Minus size={12} /></button>
-                  <span style={{ fontWeight: 700, minWidth: 20, textAlign: 'center', fontSize: '0.875rem' }}>{item.quantity}</span>
-                  <button className="btn btn-ghost btn-icon" style={{ width: 24, height: 24, padding: 0 }}
-                    onClick={() => changeQty(item.product_id, 1)}><Plus size={12} /></button>
-                </div>
-                <div style={{ fontWeight: 700, fontSize: '0.875rem', minWidth: 70, textAlign: 'right', fontFamily: 'var(--font-heading)' }}>
-                  {formatTZS(item.line_total)}
-                </div>
-                <button className="btn btn-ghost btn-icon" style={{ width: 24, height: 24, padding: 0, color: 'var(--color-danger)' }}
-                  onClick={() => removeFromCart(item.product_id)}><Trash2 size={13} /></button>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Cart Footer */}
-        {cart.items.length > 0 && (
-          <div style={{ borderTop: '1.5px solid var(--color-border)', padding: 16 }}>
-            {/* Discount */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <span style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>Punguzo (TZS)</span>
-              <input type="number" min={0} max={cart.subtotal}
-                style={{
-                  width: 110, padding: '4px 8px', border: '1px solid var(--color-border)',
-                  borderRadius: 6, fontSize: '0.875rem', background: 'var(--color-bg)',
-                  color: 'var(--color-text)', textAlign: 'right',
-                }}
-                value={cart.discount || ''}
-                onChange={e => setDiscount(Number(e.target.value) || 0)} />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-              <span style={{ fontWeight: 700, fontFamily: 'var(--font-heading)' }}>JUMLA</span>
-              <span style={{ fontWeight: 700, fontSize: '1.25rem', color: 'var(--color-brand)', fontFamily: 'var(--font-heading)' }}>
-                {formatTZS(cart.total)}
-              </span>
-            </div>
-            <button className="btn btn-primary" style={{ width: '100%', height: 44, fontSize: '1rem' }}
-              onClick={() => setCheckoutOpen(true)}>
-              Lipia →
-            </button>
           </div>
         )}
       </div>
@@ -399,7 +279,7 @@ export function PosPage() {
             </div>
             <div className="modal-footer">
               <button type="button" className="btn btn-secondary" onClick={() => setSaleProduct(null)}>Ghairi</button>
-              <button type="button" className="btn btn-primary" onClick={confirmSale}>Ongeza kwenye mauzo</button>
+              <button type="button" className="btn btn-primary" onClick={confirmSale}>Lipia</button>
             </div>
           </div>
         </div>
@@ -414,6 +294,12 @@ export function PosPage() {
               <button className="btn btn-ghost btn-icon" onClick={() => setCheckoutOpen(false)}><X size={20} /></button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div className="form-group">
+                <label className="form-label">Punguzo (TZS)</label>
+                <input className="form-control" type="number" min={0} max={cart.subtotal}
+                  value={cart.discount || ''}
+                  onChange={e => setDiscount(Number(e.target.value) || 0)} />
+              </div>
               {/* Payment Method */}
               <div className="form-group">
                 <label className="form-label">Njia ya Malipo</label>
