@@ -1,12 +1,14 @@
-import { Bell, ChevronDown, MapPin, Menu } from 'lucide-react'
+import { Bell, ChevronDown, LogOut, MapPin, Menu } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { homeForRole } from '../../lib/access'
 
 export function Topbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar: () => void; sidebarOpen: boolean }) {
-  const { activeBranch, branches, switchBranch, profile, activeBusiness } = useAuth()
+  const { activeBranch, branches, switchBranch, profile, activeBusiness, myMembership, signOut } = useAuth()
   const [branchOpen, setBranchOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
   const navigate = useNavigate()
 
@@ -77,7 +79,11 @@ export function Topbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar: () =
                   key={branch.id}
                   type="button"
                   className={branch.id === activeBranch?.id ? 'is-active' : ''}
-                  onClick={() => { switchBranch(branch); setBranchOpen(false) }}
+                  onClick={() => {
+                    switchBranch(branch)
+                    setBranchOpen(false)
+                    navigate(homeForRole(myMembership?.role))
+                  }}
                 >
                   <div style={{ fontWeight: 650, fontSize: '0.875rem' }}>{branch.name}</div>
                   {branch.location && (
@@ -108,28 +114,44 @@ export function Topbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar: () =
           )}
         </button>
 
-        <button
-          type="button"
-          onClick={() => navigate('/mipangilio')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            background: 'var(--color-surface-2)',
-            border: '1px solid var(--color-border)',
-            cursor: 'pointer',
-            padding: '6px 10px 6px 6px',
-            borderRadius: 12,
-            transition: 'border-color 0.15s ease',
-          }}
-        >
-          <div className="avatar">
-            {(profile?.full_name ?? 'U').charAt(0).toUpperCase()}
-          </div>
-          <span className="topbar-user-name">
-            {profile?.full_name ?? 'Mtumiaji'}
-          </span>
-        </button>
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            onClick={() => setProfileOpen(open => !open)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              background: 'var(--color-surface-2)',
+              border: '1px solid var(--color-border)',
+              cursor: 'pointer',
+              padding: '6px 10px 6px 6px',
+              borderRadius: 12,
+              transition: 'border-color 0.15s ease',
+            }}
+          >
+            <div className="avatar">
+              {(profile?.full_name ?? 'U').charAt(0).toUpperCase()}
+            </div>
+            <span className="topbar-user-name">
+              {profile?.full_name ?? 'Mtumiaji'}
+            </span>
+            <ChevronDown size={14} style={{ color: 'var(--color-text-muted)' }} />
+          </button>
+          {profileOpen && (
+            <>
+              <div style={{ position: 'fixed', inset: 0, zIndex: 48 }} onClick={() => setProfileOpen(false)} />
+              <div className="topbar-menu" style={{ right: 0, left: 'auto', minWidth: 180 }}>
+                <button type="button" onClick={() => { setProfileOpen(false); navigate('/mipangilio') }}>
+                  Akaunti yangu
+                </button>
+                <button type="button" onClick={() => { setProfileOpen(false); void signOut() }} style={{ color: 'var(--color-danger)', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <LogOut size={14} /> Toka
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </header>
   )

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatTZS, formatDate } from '../../lib/utils'
-import { Plus, Search, Edit2, Users, X } from 'lucide-react'
+import { Plus, Search, Edit2, Users, X, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import type { Customer, Receipt } from '../../lib/types'
@@ -83,6 +83,18 @@ export function CustomersPage() {
     }
   }
 
+  async function removeCustomer(c: Customer) {
+    if (!confirm(`Ondoa ${c.name} kwenye mfumo?`)) return
+    await supabase.from('receipts').update({ customer_id: null }).eq('customer_id', c.id)
+    const { error } = await supabase.from('customers').delete().eq('id', c.id)
+    if (error) toast.error('Imeshindwa kumwondoa mteja')
+    else {
+      toast.success('Mteja ameondolewa')
+      if (detailCustomer?.id === c.id) setDetailCustomer(null)
+      loadCustomers()
+    }
+  }
+
   async function clearDebt(c: Customer) {
     if (!confirm(`Futa deni lote la ${c.name} (${formatTZS(c.outstanding_debt)})?`)) return
     const { error } = await supabase.from('customers').update({ outstanding_debt: 0 }).eq('id', c.id)
@@ -160,6 +172,9 @@ export function CustomersPage() {
                 </td>
                 <td onClick={e => e.stopPropagation()}>
                   <div style={{ display: 'flex', gap: 4 }}>
+                    <button className="btn btn-ghost btn-sm btn-icon" onClick={() => removeCustomer(c)} title="Ondoa" style={{ color: 'var(--color-danger)' }}>
+                      <Trash2 size={14} />
+                    </button>
                     <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(c)} title="Hariri">
                       <Edit2 size={14} />
                     </button>

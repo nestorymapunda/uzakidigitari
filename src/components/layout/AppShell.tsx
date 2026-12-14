@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Outlet } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
+import { useAuth } from '../../contexts/AuthContext'
 
 export function AppShell() {
+  const { activeBranch } = useAuth()
   const [open, setOpen] = useState(() => window.innerWidth > 1024)
 
   function closeOnMobile() {
@@ -22,7 +24,7 @@ export function AppShell() {
       <div className="app-main">
         <Topbar onToggleSidebar={() => setOpen(value => !value)} sidebarOpen={open} />
         <main className="main-content">
-          <Outlet />
+          <Outlet key={activeBranch?.id ?? 'no-branch'} />
         </main>
       </div>
     </div>

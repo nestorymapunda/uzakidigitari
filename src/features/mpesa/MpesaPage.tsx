@@ -220,23 +220,26 @@ export function MpesaPage() {
                 <th>Nyingine</th>
                 <th>Jumla ya Till</th>
                 <th>Kamisheni</th>
+                <th>Total</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 [...Array(4)].map((_, i) => (
-                  <tr key={i}>{[...Array(7)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
+                  <tr key={i}>{[...Array(8)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
                 ))
               ) : reconciliations.length === 0 ? (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={8}>
                     <div className="empty-state" style={{ padding: '32px 0' }}>
                       <h3>Hakuna hesabu za siku bado</h3>
                       <p>Bonyeza "Hesabu ya Siku" kuanza</p>
                     </div>
                   </td>
                 </tr>
-              ) : reconciliations.map(r => (
+              ) : reconciliations.map(r => {
+                const rowTotal = Number(r.cash_amount) + Number(r.float_amount) + Number(r.vouchers_amount) + Number(r.other_amount) + Number(r.commission)
+                return (
                 <tr key={r.id}>
                   <td style={{ fontWeight: 600 }}>{formatDate(r.business_date)}</td>
                   <td>{formatTZS(r.cash_amount)}</td>
@@ -245,8 +248,9 @@ export function MpesaPage() {
                   <td>{formatTZS(r.other_amount)}</td>
                   <td style={{ fontWeight: 700, fontFamily: 'var(--font-heading)' }}>{formatTZS(r.till_total)}</td>
                   <td style={{ color: 'var(--color-success)' }}>{formatTZS(r.commission)}</td>
+                  <td style={{ fontWeight: 800, fontFamily: 'var(--font-heading)' }}>{formatTZS(rowTotal)}</td>
                 </tr>
-              ))}
+              )})}
             </tbody>
           </table>
         </div>
