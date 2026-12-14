@@ -19,6 +19,59 @@ interface StockedProduct extends Product {
   quantity_on_hand: number
 }
 
+function ProductSearch({
+  products,
+  value,
+  onPick,
+}: {
+  products: StockedProduct[]
+  value: string
+  onPick: (id: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const selected = products.find(product => product.id === value)
+  const matches = products.filter(product =>
+    product.name.toLowerCase().includes(query.trim().toLowerCase())
+  ).slice(0, 8)
+
+  return (
+    <div style={{ position: 'relative', flex: 2 }}>
+      <input
+        className="form-control"
+        placeholder="Tafuta bidhaa..."
+        value={open ? query : selected ? `${selected.name} — ipo ${selected.quantity_on_hand}` : ''}
+        onFocus={() => { setOpen(true); setQuery('') }}
+        onChange={event => { setQuery(event.target.value); setOpen(true) }}
+      />
+      {open && (
+        <div style={{
+          position: 'absolute', zIndex: 20, top: 'calc(100% + 4px)', left: 0, right: 0,
+          background: '#fff', border: '1px solid var(--color-border)', borderRadius: 12,
+          boxShadow: '0 8px 24px rgba(16, 24, 32, 0.12)', maxHeight: 240, overflow: 'auto',
+        }}>
+          {matches.length === 0 ? (
+            <div style={{ padding: 12, color: 'var(--color-text-muted)', fontSize: '0.85rem' }}>Hakuna bidhaa</div>
+          ) : matches.map(product => (
+            <button
+              key={product.id}
+              type="button"
+              onClick={() => { onPick(product.id); setOpen(false); setQuery('') }}
+              style={{
+                display: 'flex', justifyContent: 'space-between', width: '100%', textAlign: 'left',
+                border: 'none', background: 'transparent', padding: '10px 12px', cursor: 'pointer',
+              }}
+            >
+              <span>{product.name}</span>
+              <small style={{ color: 'var(--color-text-muted)' }}>ipo {product.quantity_on_hand}</small>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function TransfersPage() {
   const { user, profile, activeBusiness, branches } = useAuth()
   const [transfers, setTransfers] = useState<any[]>([])
@@ -28,7 +81,7 @@ export function TransfersPage() {
   const [submitting, setSubmitting] = useState(false)
   const [filter, setFilter] = useState('ALL')
 
-  const { register, handleSubmit, control, reset, watch, formState: { errors } } = useForm<TransferForm>({
+  const { register, handleSubmit, control, reset, watch, setValue, formState: { errors } } = useForm<TransferForm>({
     defaultValues: { items: [{ product_id: '', quantity_sent: 1 }] }
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'items' })
@@ -75,19 +128,44 @@ export function TransfersPage() {
       toast.error('Tawi la chanzo na lengwa lazima vitofautiane')
       return
     }
-    if (data.items.some(i => !i.product_id)) {
-      toast.error('Chagua bidhaa zote')
+    if (data.items.some(i => !i.product_id || Number(i.quantity_sent) <= 0)) {
+      toast.error('Chagua bidhaa na kiasi sahihi')
       return
     }
+    setSubmitting(true)
+    const ids = [...new Set(data.items.map(item => item.product_id))]
+    const { data: fresh, error: stockError } = await supabase
+      .from('inventory')
+      .select('product_id, quantity_on_hand, products(name)')
+      .eq('branch_id', data.from_branch_id)
+      .in('product_id', ids)
+    if (stockError) {
+      toast.error('Imeshindwa kukagua stock')
+      setSubmitting(false)
+      return
+    }
+    const available = new Map<string, { name: string; quantity: number }>()
+    for (const row of fresh ?? []) {
+      const product = (row as any).products
+      const item = Array.isArray(product) ? product[0] : product
+      available.set((row as any).product_id, {
+        name: item?.name ?? 'Bidhaa',
+        quantity: Number((row as any).quantity_on_hand),
+      })
+    }
+    const wanted = new Map<string, number>()
     for (const item of data.items) {
-      const stocked = products.find(product => product.id === item.product_id)
-      const have = stocked?.quantity_on_hand ?? 0
-      if (Number(item.quantity_sent) > have) {
-        toast.error(`${stocked?.name ?? 'Bidhaa'} iliyopo ni ${have}. Uhamisho umekataliwa.`)
+      wanted.set(item.product_id, (wanted.get(item.product_id) ?? 0) + Number(item.quantity_sent))
+    }
+    for (const [productId, quantity] of wanted) {
+      const stocked = available.get(productId)
+      const have = stocked?.quantity ?? 0
+      if (quantity > have) {
+        toast.error(`${stocked?.name ?? 'Bidhaa'} iliyopo ni ${have}. Uhamisho umekataliwa. Hakuna kilichobadilika.`)
+        setSubmitting(false)
         return
       }
     }
-    setSubmitting(true)
     try {
       const { data: transfer, error: tErr } = await supabase
         .from('stock_transfers')
@@ -253,10 +331,12 @@ export function TransfersPage() {
                   {fields.map((field, idx) => (
                     <div key={field.id} style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'flex-end' }}>
                       <div className="form-group" style={{ flex: 2 }}>
-                        <select className="form-control" {...register(`items.${idx}.product_id`, { required: true })}>
-                          <option value="">-- Chagua bidhaa --</option>
-                          {products.map(p => <option key={p.id} value={p.id}>{p.name} ({p.unit}) — ipo {p.quantity_on_hand}</option>)}
-                        </select>
+                        <input type="hidden" {...register(`items.${idx}.product_id`, { required: true })} />
+                        <ProductSearch
+                          products={products}
+                          value={watch(`items.${idx}.product_id`)}
+                          onPick={id => setValue(`items.${idx}.product_id`, id, { shouldValidate: true })}
+                        />
                       </div>
                       <div className="form-group" style={{ flex: 1 }}>
                         <input className="form-control" type="number" min={1} step="any" placeholder="Kiasi"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
-import { GitBranch, Plus, Edit2, X, ToggleLeft, ToggleRight } from 'lucide-react'
+import { GitBranch, Plus, Edit2, X, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import type { Branch } from '../../lib/types'
@@ -73,6 +73,31 @@ export function BranchesPage() {
     }
   }
 
+  async function removeBranch(b: Branch) {
+    const activeCount = branches.filter(branch => branch.is_active).length
+    if (b.is_active && activeCount <= 1) {
+      toast.error('Biashara lazima ibaki na tawi moja angalau')
+      return
+    }
+    if (!confirm(`Ondoa tawi "${b.name}" kwenye mfumo?`)) return
+    const [{ count: sales }, { count: transfers }] = await Promise.all([
+      supabase.from('receipts').select('id', { count: 'exact', head: true }).eq('branch_id', b.id),
+      supabase.from('stock_transfers').select('id', { count: 'exact', head: true }).or(`from_branch_id.eq.${b.id},to_branch_id.eq.${b.id}`),
+    ])
+    if ((sales ?? 0) > 0 || (transfers ?? 0) > 0) {
+      toast.error('Tawi hili lina mauzo au uhamisho, haliwezi kuondolewa')
+      return
+    }
+    await supabase.from('inventory').delete().eq('branch_id', b.id)
+    const { error } = await supabase.from('branches').delete().eq('id', b.id)
+    if (error) toast.error('Imeshindwa kuondoa tawi')
+    else {
+      toast.success('Tawi limeondolewa')
+      loadBranches()
+      refreshBusinesses()
+    }
+  }
+
   async function toggleBranch(b: Branch) {
     const { error } = await supabase.from('branches')
       .update({ is_active: !b.is_active }).eq('id', b.id)
@@ -131,6 +156,9 @@ export function BranchesPage() {
                   onClick={() => toggleBranch(b)}
                   style={{ color: b.is_active ? 'var(--color-danger)' : 'var(--color-success)' }}>
                   {b.is_active ? <><ToggleRight size={14} /> Zimia</> : <><ToggleLeft size={14} /> Wezesha</>}
+                </button>
+                <button className="btn btn-ghost btn-sm" onClick={() => removeBranch(b)} style={{ color: 'var(--color-danger)' }}>
+                  <Trash2 size={14} /> Ondoa
                 </button>
               </div>
             )}

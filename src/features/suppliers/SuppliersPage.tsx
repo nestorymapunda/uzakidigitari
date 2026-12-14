@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatTZS } from '../../lib/utils'
-import { Plus, Edit2, Truck, X } from 'lucide-react'
+import { Plus, Edit2, Truck, X, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import type { Supplier } from '../../lib/types'
@@ -66,6 +66,13 @@ export function SuppliersPage() {
     }
   }
 
+  async function removeSupplier(s: Supplier) {
+    if (!confirm(`Ondoa ${s.name} kwenye mfumo?`)) return
+    const { error } = await supabase.from('suppliers').delete().eq('id', s.id)
+    if (error) toast.error('Imeshindwa kumwondoa muuzaji')
+    else { toast.success('Muuzaji ameondolewa'); loadSuppliers() }
+  }
+
   const filtered = suppliers.filter(s =>
     s.name.toLowerCase().includes(search.toLowerCase()) ||
     (s.phone ?? '').includes(search)
@@ -126,7 +133,8 @@ export function SuppliersPage() {
                   )}
                 </td>
                 <td>
-                  <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(s)}><Edit2 size={14} /></button>
+                  <button className="btn btn-ghost btn-sm btn-icon" onClick={() => openEdit(s)} title="Hariri"><Edit2 size={14} /></button>
+                  <button className="btn btn-ghost btn-sm btn-icon" onClick={() => removeSupplier(s)} title="Ondoa" style={{ color: 'var(--color-danger)' }}><Trash2 size={14} /></button>
                 </td>
               </tr>
             ))}

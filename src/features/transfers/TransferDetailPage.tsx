@@ -12,7 +12,7 @@ const STATUS_STEPS = ['PENDING', 'APPROVED', 'IN_TRANSIT', 'RECEIVED']
 export function TransferDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { myMembership } = useAuth()
+  const { user, activeBranch, myMembership } = useAuth()
   const [transfer, setTransfer] = useState<any>(null)
   const [names, setNames] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
@@ -22,10 +22,8 @@ export function TransferDetailPage() {
 
   const role = myMembership?.role ?? 'CASHIER'
   const canApprove = ['OWNER_ADMIN', 'MANAGER'].includes(role)
-  const canReceive = !!transfer && (
-    myMembership?.branch_id === transfer?.to_branch_id ||
-    (myMembership?.branch_id == null && canApprove)
-  )
+  const isSender = !!transfer && user?.id === transfer.requested_by
+  const canReceive = !!transfer && !isSender && activeBranch?.id === transfer.to_branch_id
 
   useEffect(() => { if (id) loadTransfer() }, [id])
 
@@ -173,7 +171,9 @@ export function TransferDetailPage() {
           )}
           {transfer.status === 'IN_TRANSIT' && !canReceive && (
             <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-              Hatua hii ya mwisho inafanywa na mpokeaji wa {transfer.to_branch?.name} tu. Mtumaji na mpokeaji wanaona hatua zilezile.
+              {isSender
+                ? `Wewe ulituma uhamisho huu. Hatua ya mwisho inathibitishwa na mpokeaji wa ${transfer.to_branch?.name} tu.`
+                : `Badili tawi kuwa ${transfer.to_branch?.name} ili kuthibitisha upokeaji. Baada ya uthibitisho, mtumaji na mpokeaji wataona mabadiliko.`}
             </p>
           )}
           {['RECEIVED', 'REJECTED'].includes(transfer.status) && (
