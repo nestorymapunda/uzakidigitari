@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatTZS, STOCK_STATUS_LABELS } from '../../lib/utils'
-import { Search, Plus, Trash2 } from 'lucide-react'
+import { Search, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 export function InventoryPage() {
@@ -97,37 +97,28 @@ export function InventoryPage() {
 
   async function deleteStockItem(item: any) {
     const name = item.products?.name ?? 'bidhaa'
-    if (!confirm(`Futa "${name}"? Itaondolewa pia kwenye bidhaa.`)) return
-    const { error: stockError } = await supabase.from('inventory').delete().eq('product_id', item.product_id)
+    if (!confirm(`Futa "${name}" kwenye tawi hili? Itaondolewa pia kwenye bidhaa za tawi hili.`)) return
+    const { error: stockError } = await supabase.from('inventory').delete().eq('id', item.id)
     if (stockError) {
       toast.error('Hitilafu ya kufuta stock')
       return
     }
-    const { error } = await supabase
-      .from('products')
-      .update({ is_active: false, updated_at: new Date().toISOString() })
-      .eq('id', item.product_id)
-    if (error) toast.error('Hitilafu ya kufuta bidhaa')
-    else {
-      toast.success('Imeondolewa kwenye stock na bidhaa')
-      load()
-    }
-  }
-
-  async function addToInventory(productId: string) {
-    const { error } = await supabase
+    const { count } = await supabase
       .from('inventory')
-      .insert({ business_id: activeBusiness!.id, branch_id: activeBranch!.id, product_id: productId, quantity_on_hand: 0 })
-    if (!error) load()
-  }
-
-  // Products without inventory records
-  async function loadMissing() {
-    const { data: allProducts } = await supabase.from('products').select('id').eq('business_id', activeBusiness!.id).eq('is_active', true)
-    const existing = new Set(inventory.map((i: any) => i.product_id))
-    const missing = (allProducts ?? []).filter((p: any) => !existing.has(p.id))
-    for (const p of missing) await addToInventory(p.id)
-    if (missing.length > 0) { toast.success(`Bidhaa ${missing.length} zimeongezwa kwenye stock`); load() }
+      .select('id', { count: 'exact', head: true })
+      .eq('product_id', item.product_id)
+    if ((count ?? 0) === 0) {
+      const { error } = await supabase
+        .from('products')
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq('id', item.product_id)
+      if (error) {
+        toast.error('Hitilafu ya kufuta bidhaa')
+        return
+      }
+    }
+    toast.success('Imeondolewa kwenye stock na bidhaa za tawi hili')
+    load()
   }
 
   const filtered = inventory.filter((i: any) =>
@@ -153,9 +144,6 @@ export function InventoryPage() {
             {activeBranch?.name} · Thamani ya jumla: {formatTZS(totalValue)}
           </p>
         </div>
-        <button className="btn btn-secondary" onClick={loadMissing}>
-          <Plus size={16} /> Oanisha na Bidhaa
-        </button>
       </div>
 
       {/* Summary */}

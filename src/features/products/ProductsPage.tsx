@@ -47,41 +47,34 @@ export function ProductsPage() {
 
   async function loadProducts() {
     setLoading(true)
-    const bizId = activeBusiness!.id
-
-    // Fetch product list and total count in parallel (both filtered by business_id)
-    const [listResult, countResult] = await Promise.all([
-      supabase
-        .from('products')
-        .select('*')
-        .eq('business_id', bizId)
-        .eq('is_active', true)
-        .order('name'),
-      supabase
-        .from('products')
-        .select('*', { count: 'exact', head: true })
-        .eq('business_id', bizId)
-        .eq('is_active', true),
-    ])
-
-    if (listResult.error) toast.error('Hitilafu ya kupakia bidhaa')
-    else setProducts(listResult.data ?? [])
-
-    if (activeBranch) {
-      const { data: inventory } = await supabase
-        .from('inventory')
-        .select('product_id, quantity_on_hand')
-        .eq('branch_id', activeBranch.id)
-      const quantities: Record<string, number> = {}
-      inventory?.forEach((row: { product_id: string; quantity_on_hand: number }) => {
-        quantities[row.product_id] = Number(row.quantity_on_hand)
-      })
-      setStockByProduct(quantities)
-    } else {
+    if (!activeBranch) {
+      setProducts([])
       setStockByProduct({})
+      setProductCount(0)
+      setLoading(false)
+      return
     }
 
-    setProductCount(countResult.count ?? 0)
+    const { data: inventory, error } = await supabase
+      .from('inventory')
+      .select('product_id, quantity_on_hand, products(*)')
+      .eq('branch_id', activeBranch.id)
+
+    if (error) toast.error('Hitilafu ya kupakia bidhaa')
+
+    const quantities: Record<string, number> = {}
+    const list: Product[] = []
+    for (const row of inventory ?? []) {
+      const product = row.products as Product | Product[] | null
+      const item = Array.isArray(product) ? product[0] : product
+      if (!item || item.is_active === false) continue
+      quantities[row.product_id] = Number(row.quantity_on_hand)
+      list.push(item)
+    }
+    list.sort((a, b) => a.name.localeCompare(b.name))
+    setProducts(list)
+    setStockByProduct(quantities)
+    setProductCount(list.length)
     setLoading(false)
   }
 
@@ -180,7 +173,7 @@ export function ProductsPage() {
         if (error) throw error
         toast.success('Bidhaa imesasishwa')
       } else {
-        // Insert the product first
+        if (!activeBranch) throw new Error('Chagua tawi kabla ya kuongeza bidhaa')
         const { data: inserted, error: insertError } = await supabase
           .from('products')
           .insert({ ...payload, business_id: activeBusiness!.id })
@@ -188,27 +181,21 @@ export function ProductsPage() {
           .single()
         if (insertError) throw insertError
 
-        // Then seed the inventory for the active branch with the entered quantity
-        if (activeBranch && inserted?.id) {
-          const { error: invError } = await supabase
-            .from('inventory')
-            .upsert(
-              {
-                business_id: activeBusiness!.id,
-                branch_id: activeBranch.id,
-                product_id: inserted.id,
-                quantity_on_hand: initial_stock ?? 0,
-                updated_at: new Date().toISOString(),
-              },
-              { onConflict: 'branch_id,product_id' }
-            )
-          if (invError) {
-            // Inventory seeding failure is non-fatal — product was created
-            console.warn('Inventory seed failed:', invError.message)
-          }
-        }
+        const { error: invError } = await supabase
+          .from('inventory')
+          .upsert(
+            {
+              business_id: activeBusiness!.id,
+              branch_id: activeBranch.id,
+              product_id: inserted.id,
+              quantity_on_hand: initial_stock ?? 0,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: 'branch_id,product_id' }
+          )
+        if (invError) throw invError
 
-        toast.success('Bidhaa imeongezwa')
+        toast.success(`Bidhaa imeongezwa kwenye ${activeBranch.name} tu`)
       }
       setModalOpen(false)
       loadProducts()
@@ -225,21 +212,26 @@ export function ProductsPage() {
   }
 
   async function deleteProduct(p: Product) {
-    if (!confirm(`Futa bidhaa "${p.name}"? Itaondolewa pia kwenye stock.`)) return
+    if (!activeBranch) return
+    if (!confirm(`Futa bidhaa "${p.name}" kwenye ${activeBranch.name}? Itaondolewa pia kwenye stock ya tawi hili.`)) return
     const { error: stockError } = await supabase
       .from('inventory')
       .delete()
       .eq('product_id', p.id)
+      .eq('branch_id', activeBranch.id)
     if (stockError) {
       toast.error('Hitilafu ya kufuta stock')
       return
     }
-    const { error } = await supabase
-      .from('products')
-      .update({ is_active: false, updated_at: new Date().toISOString() })
-      .eq('id', p.id)
-    if (error) toast.error('Hitilafu ya kufuta')
-    else { toast.success('Bidhaa imefutwa kwenye bidhaa na stock'); loadProducts() }
+    const { count } = await supabase
+      .from('inventory')
+      .select('id', { count: 'exact', head: true })
+      .eq('product_id', p.id)
+    if ((count ?? 0) === 0) {
+      await supabase.from('products').update({ is_active: false, updated_at: new Date().toISOString() }).eq('id', p.id)
+    }
+    toast.success('Bidhaa imefutwa kwenye bidhaa na stock ya tawi hili')
+    loadProducts()
   }
 
   const filtered = products.filter(p =>
@@ -253,7 +245,7 @@ export function ProductsPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Bidhaa</h1>
-          <p className="page-subtitle">Dhibiti bidhaa za biashara yako</p>
+          <p className="page-subtitle">Bidhaa za {activeBranch?.name ?? 'tawi lililochaguliwa'} — idadi inalingana na stock</p>
         </div>
         <button className="btn btn-primary" onClick={openAdd}>
           <Plus size={16} /> Ongeza Bidhaa
@@ -402,7 +394,10 @@ export function ProductsPage() {
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setModalOpen(false)}>
           <div className="modal">
             <div className="modal-header">
-              <h2 style={{ fontSize: '1.125rem' }}>{editProduct ? 'Hariri Bidhaa' : 'Ongeza Bidhaa Mpya'}</h2>
+              <div>
+                <h2 style={{ fontSize: '1.125rem' }}>{editProduct ? 'Hariri Bidhaa' : 'Ongeza Bidhaa Mpya'}</h2>
+                {!editProduct && <p style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', margin: 0 }}>Itaingia {activeBranch?.name ?? 'tawi lililochaguliwa'} pekee</p>}
+              </div>
               <button className="btn btn-ghost btn-icon" onClick={() => setModalOpen(false)}><X size={20} /></button>
             </div>
             <form onSubmit={handleSubmit(onSubmit)}>

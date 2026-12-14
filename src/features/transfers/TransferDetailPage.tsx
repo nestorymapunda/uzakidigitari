@@ -14,6 +14,7 @@ export function TransferDetailPage() {
   const navigate = useNavigate()
   const { myMembership } = useAuth()
   const [transfer, setTransfer] = useState<any>(null)
+  const [names, setNames] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(false)
   const [receiveModal, setReceiveModal] = useState(false)
@@ -21,6 +22,10 @@ export function TransferDetailPage() {
 
   const role = myMembership?.role ?? 'CASHIER'
   const canApprove = ['OWNER_ADMIN', 'MANAGER'].includes(role)
+  const canReceive = !!transfer && (
+    myMembership?.branch_id === transfer?.to_branch_id ||
+    (myMembership?.branch_id == null && canApprove)
+  )
 
   useEffect(() => { if (id) loadTransfer() }, [id])
 
@@ -32,6 +37,15 @@ export function TransferDetailPage() {
       .eq('id', id)
       .single()
     setTransfer(data)
+    const ids = [data?.requested_by, data?.approved_by, data?.received_by].filter(Boolean)
+    if (ids.length > 0) {
+      const { data: people } = await supabase.from('profiles').select('id, full_name').in('id', ids)
+      const map: Record<string, string> = {}
+      for (const person of people ?? []) map[person.id] = person.full_name || 'Mtumiaji'
+      setNames(map)
+    } else {
+      setNames({})
+    }
     setLoading(false)
   }
 
@@ -126,6 +140,9 @@ export function TransferDetailPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <InfoRow label="Kutoka" value={transfer.from_branch?.name} />
             <InfoRow label="Kwenda" value={transfer.to_branch?.name} />
+            <InfoRow label="Aliyeomba" value={names[transfer.requested_by] ?? '—'} />
+            <InfoRow label="Aliyeidhinisha" value={names[transfer.approved_by] ?? '—'} />
+            <InfoRow label="Mpokeaji" value={names[transfer.received_by] ?? '—'} />
             <InfoRow label="Sababu" value={transfer.reason} />
             {transfer.variance_reason && <InfoRow label="Sababu ya Tofauti" value={transfer.variance_reason} />}
           </div>
@@ -149,10 +166,15 @@ export function TransferDetailPage() {
               <Send size={16} /> Tuma Bidhaa (Njiani)
             </button>
           )}
-          {transfer.status === 'IN_TRANSIT' && (
+          {transfer.status === 'IN_TRANSIT' && canReceive && (
             <button className="btn btn-primary" disabled={actionLoading} onClick={() => setReceiveModal(true)}>
               <PackageCheck size={16} /> Thibitisha Upokelewa
             </button>
+          )}
+          {transfer.status === 'IN_TRANSIT' && !canReceive && (
+            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              Hatua hii ya mwisho inafanywa na mpokeaji wa {transfer.to_branch?.name} tu. Mtumaji na mpokeaji wanaona hatua zilezile.
+            </p>
           )}
           {['RECEIVED', 'REJECTED'].includes(transfer.status) && (
             <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>

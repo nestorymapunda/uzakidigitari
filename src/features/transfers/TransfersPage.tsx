@@ -15,23 +15,33 @@ interface TransferForm {
   items: { product_id: string; quantity_sent: number }[]
 }
 
+interface StockedProduct extends Product {
+  quantity_on_hand: number
+}
+
 export function TransfersPage() {
-  const { activeBusiness, branches } = useAuth()
+  const { user, profile, activeBusiness, branches } = useAuth()
   const [transfers, setTransfers] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
-  const [products, setProducts] = useState<Product[]>([])
+  const [products, setProducts] = useState<StockedProduct[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [filter, setFilter] = useState('ALL')
 
-  const { register, handleSubmit, control, reset, formState: { errors } } = useForm<TransferForm>({
+  const { register, handleSubmit, control, reset, watch, formState: { errors } } = useForm<TransferForm>({
     defaultValues: { items: [{ product_id: '', quantity_sent: 1 }] }
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'items' })
+  const fromBranchId = watch('from_branch_id')
 
   useEffect(() => {
-    if (activeBusiness) { loadTransfers(); loadProducts() }
+    if (activeBusiness) loadTransfers()
   }, [activeBusiness?.id])
+
+  useEffect(() => {
+    if (fromBranchId) loadProducts(fromBranchId)
+    else setProducts([])
+  }, [fromBranchId])
 
   async function loadTransfers() {
     setLoading(true)
@@ -44,14 +54,20 @@ export function TransfersPage() {
     setLoading(false)
   }
 
-  async function loadProducts() {
+  async function loadProducts(branchId: string) {
     const { data } = await supabase
-      .from('products')
-      .select('id, name, unit')
-      .eq('business_id', activeBusiness!.id)
-      .eq('is_active', true)
-      .order('name')
-    setProducts((data ?? []) as Product[])
+      .from('inventory')
+      .select('quantity_on_hand, products(id, name, unit, is_active)')
+      .eq('branch_id', branchId)
+    const list: StockedProduct[] = []
+    for (const row of data ?? []) {
+      const product = (row as any).products
+      const item = Array.isArray(product) ? product[0] : product
+      if (!item || item.is_active === false) continue
+      list.push({ ...item, quantity_on_hand: Number((row as any).quantity_on_hand) })
+    }
+    list.sort((a, b) => a.name.localeCompare(b.name))
+    setProducts(list)
   }
 
   async function onSubmit(data: TransferForm) {
@@ -62,6 +78,14 @@ export function TransfersPage() {
     if (data.items.some(i => !i.product_id)) {
       toast.error('Chagua bidhaa zote')
       return
+    }
+    for (const item of data.items) {
+      const stocked = products.find(product => product.id === item.product_id)
+      const have = stocked?.quantity_on_hand ?? 0
+      if (Number(item.quantity_sent) > have) {
+        toast.error(`${stocked?.name ?? 'Bidhaa'} iliyopo ni ${have}. Uhamisho umekataliwa.`)
+        return
+      }
     }
     setSubmitting(true)
     try {
@@ -87,6 +111,28 @@ export function TransfersPage() {
           quantity_sent: i.quantity_sent,
         })))
       if (itemErr) throw itemErr
+
+      const fromName = branches.find(branch => branch.id === data.from_branch_id)?.name ?? ''
+      const toName = branches.find(branch => branch.id === data.to_branch_id)?.name ?? ''
+      const actor = profile?.full_name || 'Mtumiaji'
+      const itemText = data.items.map(item => {
+        const stocked = products.find(product => product.id === item.product_id)
+        return `${stocked?.name ?? 'Bidhaa'} x ${item.quantity_sent}`
+      }).join(', ')
+      await supabase.from('audit_logs').insert({
+        business_id: activeBusiness!.id,
+        user_id: user!.id,
+        action: 'TRANSFER_REQUESTED',
+        table_name: 'stock_transfers',
+        record_id: transfer.id,
+        new_data: {
+          actor_name: actor,
+          from_branch: fromName,
+          to_branch: toName,
+          items: itemText,
+          summary: `${actor} ameomba uhamisho (${fromName} → ${toName}): ${itemText}`,
+        },
+      })
 
       toast.success('Ombi la uhamisho limetumwa')
       setModalOpen(false)
@@ -209,7 +255,7 @@ export function TransfersPage() {
                       <div className="form-group" style={{ flex: 2 }}>
                         <select className="form-control" {...register(`items.${idx}.product_id`, { required: true })}>
                           <option value="">-- Chagua bidhaa --</option>
-                          {products.map(p => <option key={p.id} value={p.id}>{p.name} ({p.unit})</option>)}
+                          {products.map(p => <option key={p.id} value={p.id}>{p.name} ({p.unit}) — ipo {p.quantity_on_hand}</option>)}
                         </select>
                       </div>
                       <div className="form-group" style={{ flex: 1 }}>
