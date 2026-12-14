@@ -73,6 +73,7 @@ export function ReceiptsPage() {
               <th>Nambari</th>
               <th>Tarehe</th>
               <th>Tawi</th>
+              <th>Muuzaji</th>
               <th>Mteja</th>
               <th>Bidhaa</th>
               <th>Njia ya Malipo</th>
@@ -85,14 +86,14 @@ export function ReceiptsPage() {
             {loading ? (
               [...Array(6)].map((_, i) => (
                 <tr key={i}>
-                  {[...Array(9)].map((_, j) => (
+                  {[...Array(10)].map((_, j) => (
                     <td key={j}><div className="skeleton skeleton-text" /></td>
                   ))}
                 </tr>
               ))
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={9}>
+                <td colSpan={10}>
                   <div className="empty-state" style={{ padding: '40px 0' }}>
                     <div className="empty-state-icon"><FileText size={28} /></div>
                     <h3>Hakuna risiti</h3>
@@ -105,6 +106,7 @@ export function ReceiptsPage() {
                 <td><span style={{ fontFamily: 'monospace', fontWeight: 600 }}>{r.receipt_number}</span></td>
                 <td style={{ fontSize: '0.8125rem' }}>{formatDateTime(r.created_at)}</td>
                 <td style={{ fontSize: '0.8125rem' }}>{(r as any).branch?.name ?? '—'}</td>
+                <td style={{ fontSize: '0.8125rem', fontWeight: 650 }}>{r.seller_name || '—'}</td>
                 <td style={{ fontSize: '0.8125rem' }}>{(r as any).customer?.name ?? <span style={{ color: 'var(--color-text-muted)' }}>Mgeni</span>}</td>
                 <td style={{ fontSize: '0.8125rem', maxWidth: 220 }}>
                   {((r as any).items ?? []).length === 0

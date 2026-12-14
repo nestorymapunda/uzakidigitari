@@ -132,6 +132,8 @@ export function ReceiptDetailPage() {
 
         {/* Receipt Meta */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, fontSize: '0.8125rem', marginBottom: 16 }}>
+          <span style={{ color: 'var(--color-text-muted)' }}>Muuzaji:</span>
+          <span style={{ fontWeight: 700, textAlign: 'right' }}>{receipt.seller_name || 'Muuzaji'}</span>
           <span style={{ color: 'var(--color-text-muted)' }}>Nambari:</span>
           <span style={{ fontWeight: 600, textAlign: 'right', fontFamily: 'monospace' }}>{receipt.receipt_number}</span>
           <span style={{ color: 'var(--color-text-muted)' }}>Tarehe:</span>

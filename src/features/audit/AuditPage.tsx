@@ -66,18 +66,17 @@ export function AuditPage() {
               <th>Tarehe</th>
               <th>Kitendo</th>
               <th>Mtumiaji</th>
-              <th>Jedwali</th>
-              <th>Rekodi</th>
+              <th>Maelezo</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               [...Array(8)].map((_, i) => (
-                <tr key={i}>{[...Array(5)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
+                <tr key={i}>{[...Array(4)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
               ))
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={5}>
+                <td colSpan={4}>
                   <div className="empty-state" style={{ padding: '40px 0' }}>
                     <div className="empty-state-icon"><Shield size={28} /></div>
                     <h3>Hakuna rekodi za ukaguzi</h3>
@@ -98,11 +97,8 @@ export function AuditPage() {
                     {l.action}
                   </span>
                 </td>
-                <td style={{ fontSize: '0.8125rem' }}>{l.profiles?.full_name ?? 'Mfumo'}</td>
-                <td style={{ fontSize: '0.8125rem', fontFamily: 'monospace', color: 'var(--color-text-muted)' }}>{l.table_name ?? '—'}</td>
-                <td style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: 'var(--color-text-muted)', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {l.record_id ? l.record_id.substring(0, 16) + '...' : '—'}
-                </td>
+                <td style={{ fontSize: '0.8125rem' }}>{l.new_data?.actor_name || l.profiles?.full_name || 'Mfumo'}</td>
+                <td style={{ fontSize: '0.8125rem', maxWidth: 420 }}>{l.new_data?.summary || l.table_name || '—'}</td>
               </tr>
             ))}
           </tbody>

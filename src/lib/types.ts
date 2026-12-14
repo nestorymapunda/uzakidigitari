@@ -167,6 +167,7 @@ export interface Receipt {
   receipt_number: string
   verify_token: string
   served_by: string
+  seller_name?: string | null
   customer_id: string | null
   subtotal: number
   discount: number
