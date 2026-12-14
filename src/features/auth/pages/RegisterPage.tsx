@@ -76,7 +76,7 @@ export function RegisterPage() {
                 <input
                   className="form-control"
                   type={showPw ? 'text' : 'password'}
-                  placeholder="Angalau herufi 8"
+                  placeholder="Herufi, nambari, au mchanganyiko — angalau 8"
                   {...register('password', {
                     required: 'Nenosiri linahitajika',
                     minLength: { value: 8, message: 'Angalau herufi 8' },

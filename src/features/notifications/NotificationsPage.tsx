@@ -41,8 +41,9 @@ function NotificationCard({
         style={{
           display: 'flex', gap: 14, alignItems: 'flex-start',
           padding: 16, borderRadius: 'var(--radius-md)',
-          background: active ? '#e7f3ee' : n.is_read ? 'var(--color-surface)' : 'var(--color-brand-alpha)',
-          border: `1.5px solid ${active ? 'var(--color-brand)' : n.is_read ? 'var(--color-border)' : 'var(--color-brand)30'}`,
+          background: active ? '#f4f6f8' : '#fff',
+          border: '1px solid #e6e8eb',
+          borderLeft: n.is_read ? '1px solid #e6e8eb' : '4px solid #1e3a5f',
           cursor: 'pointer',
           transform: `translateX(${offset}px)`,
           position: 'relative',
@@ -75,6 +76,7 @@ function NotificationCard({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-brand)', textTransform: 'uppercase', letterSpacing: 0.5 }}>
               {NOTIF_LABELS[n.type] ?? n.type}
+              {!n.is_read && <span style={{ marginLeft: 8, color: '#1e3a5f', fontWeight: 700 }}>· Mpya</span>}
             </span>
             <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
               {formatDateTime(n.created_at)}
@@ -137,7 +139,7 @@ export function NotificationsPage() {
   }
 
   async function removeNotification(id: string) {
-    const { error } = await supabase.from('notifications').delete().eq('id', id)
+    const { error } = await supabase.rpc('fn_delete_notification', { p_id: id })
     if (error) toast.error('Imeshindwa kufuta arifa')
     else {
       setNotifications(prev => prev.filter(item => item.id !== id))

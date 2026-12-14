@@ -11,8 +11,8 @@ export function ResetPasswordPage() {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    if (password.length < 6) {
-      toast.error('Nenosiri liwe na herufi 6 au zaidi')
+    if (password.length < 8) {
+      toast.error('Nenosiri liwe na herufi 8 au zaidi. Herufi, nambari, au mchanganyiko unakubalika.')
       return
     }
     setSaving(true)

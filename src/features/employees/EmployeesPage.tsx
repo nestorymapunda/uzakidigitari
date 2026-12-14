@@ -340,7 +340,7 @@ export function EmployeesPage() {
       })
       if (error) throw error
 
-      toast.success(`✓ Mfanyakazi ${data.full_name} ameundwa. Username: ${data.username}`)
+      toast.success(`✓ Mfanyakazi ${data.full_name} ameundwa. Barua pepe: ${data.username}`)
       setCreateModal(false)
       createForm.reset({ role: 'CASHIER', is_active: true, branch_id: '' })
       setCreatePermissions(DEFAULT_PERMISSIONS_BY_ROLE['CASHIER'])
@@ -519,7 +519,7 @@ export function EmployeesPage() {
             <tr>
               <th>Jina</th>
               <th>Simu</th>
-              <th>Username</th>
+              <th>Barua pepe</th>
               <th>Wadhifa</th>
               <th>Role</th>
               <th>Hali</th>
@@ -672,19 +672,19 @@ export function EmployeesPage() {
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                     <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-                      <label className="form-label">Username *</label>
-                      <input className="form-control" placeholder="mfano: john.mwangi"
+                      <label className="form-label">Barua pepe *</label>
+                      <input className="form-control" type="email" placeholder="mfano: john@duka.com"
                         {...createForm.register('username', {
-                          required: 'Inahitajika',
-                          pattern: { value: /^[a-z0-9._-]{3,30}$/, message: 'Herufi ndogo, nambari, na . _ - tu (3-30 herufi)' }
+                          required: 'Barua pepe inahitajika',
+                          pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: 'Weka barua pepe halali' }
                         })} />
                       {createForm.formState.errors.username && <span className="form-error">{createForm.formState.errors.username.message}</span>}
-                      <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Mfanyakazi atatumia hii kuingia kwenye mfumo</span>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Hii ndiyo akaunti ya kuingia</span>
                     </div>
                     <div className="form-group">
                       <label className="form-label">Password *</label>
                       <div style={{ position: 'relative' }}>
-                        <input className="form-control" type={showPw ? 'text' : 'password'} placeholder="Angalau herufi 8" style={{ paddingRight: 40 }}
+                        <input className="form-control" type={showPw ? 'text' : 'password'} placeholder="Herufi, nambari, au mchanganyiko" style={{ paddingRight: 40 }}
                           {...createForm.register('password', { required: 'Inahitajika', minLength: { value: 8, message: 'Angalau herufi 8' } })} />
                         <button type="button" onClick={() => setShowPw(!showPw)} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
                           {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -860,7 +860,7 @@ export function EmployeesPage() {
               {/* Info rows */}
               {[
                 { label: 'Simu', value: viewModal.profiles?.phone ?? '—' },
-                { label: 'Username', value: viewModal.username ?? '—' },
+                { label: 'Barua pepe', value: viewModal.username ?? '—' },
                 { label: 'Wadhifa', value: viewModal.wadhifa ?? '—' },
                 { label: 'Hali', value: viewModal.is_active ? '✓ Anafanya kazi' : '✗ Amesimamishwa' },
                 { label: 'Mara ya Mwisho', value: viewModal.last_login_at ? formatDateTime(viewModal.last_login_at) : 'Hajaingia' },
@@ -925,7 +925,7 @@ export function EmployeesPage() {
                   <label className="form-label">Nenosiri Jipya *</label>
                   <div style={{ position: 'relative' }}>
                     <input className="form-control" type={showPw ? 'text' : 'password'} style={{ paddingRight: 40 }}
-                      {...passwordForm.register('new_password', { required: 'Inahitajika', minLength: { value: 8, message: 'Angalau herufi 8' } })} />
+                      {...passwordForm.register('new_password', { required: 'Inahitajika', minLength: { value: 8, message: 'Angalau herufi 8. Herufi, nambari, au mchanganyiko.' } })} />
                     <button type="button" onClick={() => setShowPw(!showPw)} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
                       {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
