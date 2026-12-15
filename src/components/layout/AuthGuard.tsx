@@ -4,7 +4,7 @@ import { canAccessPath, homeForRole } from '../../lib/access'
 import { BrandMark } from '../BrandMark'
 
 export function AuthGuard() {
-  const { user, loading, businesses, myMembership } = useAuth()
+  const { user, loading, businesses, myMembership, signOut } = useAuth()
   const location = useLocation()
 
   if (loading) {
@@ -35,6 +35,20 @@ export function AuthGuard() {
   // Employees (created by admin) have is_employee=true in their metadata.
   // They should NOT be redirected to onboarding — they belong to a business already.
   const isEmployee = user.user_metadata?.is_employee === true
+
+  if (isEmployee && businesses.length === 0) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: 'var(--color-bg)', padding: 24 }}>
+        <div className="card" style={{ maxWidth: 420, textAlign: 'center' }}>
+          <h2 style={{ fontSize: '1.15rem', marginBottom: 8 }}>Akaunti imezimwa</h2>
+          <p style={{ color: 'var(--color-text-muted)', marginBottom: 16 }}>
+            Akaunti hii haijaunganishwa na tawi, au msimamizi ameisimamisha. Washa akaunti kwenye Wafanyakazi, kisha ingia tena.
+          </p>
+          <button className="btn btn-primary" type="button" onClick={() => { void signOut() }}>Toka</button>
+        </div>
+      </div>
+    )
+  }
 
   // Redirect new (non-employee) users who have no businesses to onboarding
   if (businesses.length === 0 && !isEmployee && location.pathname !== '/onboarding') {

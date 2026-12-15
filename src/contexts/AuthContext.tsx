@@ -59,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'USER_UPDATED') {
         const userId = session.user.id
+        setLoading(true)
         window.setTimeout(() => { void loadUserData(userId) }, 0)
       }
     })
@@ -151,16 +152,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .eq('is_active', true)
 
       if (memberships && memberships.length > 0) {
-        const biz = memberships.map((m: any) => m.businesses).filter(Boolean)
+        const biz: Business[] = []
+        for (const membership of memberships as any[]) {
+          const embedded = membership.businesses
+          const business = Array.isArray(embedded) ? embedded[0] : embedded
+          if (business) {
+            biz.push(business)
+            continue
+          }
+          const { data: one } = await supabase.from('businesses').select('*').eq('id', membership.business_id).single()
+          if (one) biz.push(one)
+        }
         setBusinesses(biz)
 
-        // Restore last active business from localStorage
         const lastBizId = localStorage.getItem('uza_active_business')
         const lastBiz = biz.find((b: Business) => b.id === lastBizId) ?? biz[0]
-        setActiveBusiness(lastBiz)
-
-        // Load branches for active business
-        await loadBranches(lastBiz.id, userId, memberships)
+        if (!lastBiz) {
+          setActiveBusiness(null)
+          setMyMembership(null)
+          setBranches([])
+          setActiveBranch(null)
+        } else {
+          setActiveBusiness(lastBiz)
+          await loadBranches(lastBiz.id, userId, memberships)
+        }
+      } else {
+        setBusinesses([])
+        setActiveBusiness(null)
+        setMyMembership(null)
+        setBranches([])
+        setActiveBranch(null)
       }
     } catch (err) {
       console.error('Hitilafu ya kupakia data:', err)
@@ -170,41 +191,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   async function loadBranches(businessId: string, userId: string, memberships?: any[]) {
-    const { data: branchData } = await supabase
-      .from('branches')
-      .select('*')
-      .eq('business_id', businessId)
-      .eq('is_active', true)
-      .order('name')
+    let membership = memberships?.find((m: any) => m.business_id === businessId) ?? null
+    if (!membership) {
+      const { data } = await supabase
+        .from('business_members')
+        .select('*')
+        .eq('business_id', businessId)
+        .eq('user_id', userId)
+        .eq('is_active', true)
+        .maybeSingle()
+      membership = data
+    }
+    setMyMembership(membership)
+
+    const assignedId = membership?.branch_id as string | null
+    let request = supabase.from('branches').select('*').eq('business_id', businessId).order('name')
+    request = assignedId ? request.eq('id', assignedId) : request.eq('is_active', true)
+    const { data: branchData } = await request
 
     if (branchData && branchData.length > 0) {
       setBranches(branchData)
-
-      // Set active branch
-      const lastBranchId = localStorage.getItem(`uza_active_branch_${businessId}`)
+      const lastBranchId = assignedId ?? localStorage.getItem(`uza_active_branch_${businessId}`)
       const lastBranch = branchData.find((b: Branch) => b.id === lastBranchId) ?? branchData[0]
       setActiveBranch(lastBranch)
-
-      // Set membership for this business
-      if (memberships) {
-        const m = memberships.find((m: any) => m.business_id === businessId) ?? null
-        setMyMembership(m)
-      } else {
-        const { data: m } = await supabase
-          .from('business_members')
-          .select('*')
-          .eq('business_id', businessId)
-          .eq('user_id', userId)
-          .single()
-        setMyMembership(m)
-      }
+      localStorage.setItem(`uza_active_branch_${businessId}`, lastBranch.id)
     } else {
       setBranches([])
       setActiveBranch(null)
-      if (memberships) {
-        const m = memberships.find((m: any) => m.business_id === businessId) ?? null
-        setMyMembership(m)
-      }
     }
   }
 

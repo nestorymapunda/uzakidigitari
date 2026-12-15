@@ -11,28 +11,28 @@ import { BUSINESS_TYPE_LABELS, ROLE_LABELS } from '../../lib/utils'
 import type { Business } from '../../lib/types'
 
 const NAV_ITEMS = [
-  { label: 'Dashibodi', path: '/dashibodi', icon: LayoutDashboard, roles: ['OWNER_ADMIN','MANAGER','CASHIER','STOREKEEPER','MPESA_AGENT'] },
+  { label: 'Dashibodi', path: '/dashibodi', icon: LayoutDashboard, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER','STOREKEEPER','MPESA_AGENT'] },
   { label: 'POS / Mauzo', path: '/pos', icon: ShoppingCart, roles: ['OWNER_ADMIN','MANAGER','CASHIER'] },
   { section: 'Bidhaa & Stock' },
   { label: 'Bidhaa', path: '/bidhaa', icon: Package, roles: ['OWNER_ADMIN','MANAGER','STOREKEEPER'] },
   { label: 'Stock', path: '/stock', icon: Boxes, roles: ['OWNER_ADMIN','MANAGER','STOREKEEPER'] },
-  { label: 'Mauzo', path: '/mauzo', icon: ShoppingCart, roles: ['OWNER_ADMIN','MANAGER','CASHIER','STOREKEEPER'] },
+  { label: 'Mauzo', path: '/mauzo', icon: ShoppingCart, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER','STOREKEEPER'] },
   { label: 'Uhamisho', path: '/uhamisho', icon: ArrowLeftRight, roles: ['OWNER_ADMIN','MANAGER','STOREKEEPER'] },
   { section: 'Fedha' },
-  { label: 'Risiti', path: '/risiti', icon: Receipt, roles: ['OWNER_ADMIN','MANAGER','CASHIER'] },
-  { label: 'M-Pesa', path: '/mpesa', icon: Smartphone, roles: ['OWNER_ADMIN','MANAGER','MPESA_AGENT'] },
-  { label: 'Matumizi', path: '/matumizi', icon: FileText, roles: ['OWNER_ADMIN','MANAGER'] },
+  { label: 'Risiti', path: '/risiti', icon: Receipt, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER'] },
+  { label: 'M-Pesa', path: '/mpesa', icon: Smartphone, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','MPESA_AGENT'] },
+  { label: 'Matumizi', path: '/matumizi', icon: FileText, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT'] },
   { section: 'CRM' },
-  { label: 'Wateja', path: '/wateja', icon: Users, roles: ['OWNER_ADMIN','MANAGER','CASHIER'] },
+  { label: 'Wateja', path: '/wateja', icon: Users, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER'] },
   { label: 'Wauzaji', path: '/wauzaji', icon: Truck, roles: ['OWNER_ADMIN','MANAGER'] },
   { section: 'Usimamizi' },
   { label: 'Matawi', path: '/matawi', icon: GitBranch, roles: ['OWNER_ADMIN','MANAGER'] },
   { label: 'Wafanyakazi', path: '/wafanyakazi', icon: Users, roles: ['OWNER_ADMIN'] },
-  { label: 'Ripoti', path: '/ripoti', icon: BarChart3, roles: ['OWNER_ADMIN','MANAGER'] },
+  { label: 'Ripoti', path: '/ripoti', icon: BarChart3, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT'] },
   { label: 'Ukaguzi', path: '/ukaguzi', icon: ClipboardList, roles: ['OWNER_ADMIN'] },
   { section: 'Akaunti' },
-  { label: 'Mazungumzo', path: '/mazungumzo', icon: MessageCircle, roles: ['OWNER_ADMIN','MANAGER','CASHIER','STOREKEEPER','MPESA_AGENT'] },
-  { label: 'Arifa', path: '/arifa', icon: Bell, roles: ['OWNER_ADMIN','MANAGER','CASHIER','STOREKEEPER','MPESA_AGENT'] },
+  { label: 'Mazungumzo', path: '/mazungumzo', icon: MessageCircle, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER','STOREKEEPER','MPESA_AGENT'] },
+  { label: 'Arifa', path: '/arifa', icon: Bell, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER','STOREKEEPER','MPESA_AGENT'] },
   { label: 'Mipangilio', path: '/mipangilio', icon: Settings, roles: ['OWNER_ADMIN','MANAGER'] },
 ]
 
@@ -40,7 +40,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
   const { activeBusiness, businesses, myMembership, switchBusiness, signOut } = useAuth()
   const navigate = useNavigate()
   const [bizMenuOpen, setBizMenuOpen] = useState(false)
-  const userRole = myMembership?.role ?? 'CASHIER'
+  const userRole = myMembership?.role ?? ''
 
   function handleSwitch(biz: Business) {
     switchBusiness(biz)
@@ -95,30 +95,34 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
                   </div>
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={() => { setBizMenuOpen(false); navigate('/mipangilio') }}
-                style={{ color: '#7AD4B2', fontWeight: 700, fontSize: '0.84rem' }}
-              >
-                + Ongeza Biashara
-              </button>
+              {myMembership?.role === 'OWNER_ADMIN' && (
+                <button
+                  type="button"
+                  onClick={() => { setBizMenuOpen(false); navigate('/mipangilio') }}
+                  style={{ color: '#7AD4B2', fontWeight: 700, fontSize: '0.84rem' }}
+                >
+                  + Ongeza Biashara
+                </button>
+              )}
             </div>
           </>
         )}
       </div>
 
-      <div className="sidebar-role" style={{ padding: '10px 14px 4px' }}>
-        <span className="badge badge-brand" style={{ fontSize: '0.68rem', background: 'rgba(13,122,95,0.25)', color: '#9FE0C6' }}>
-          {ROLE_LABELS[userRole]}
-        </span>
-      </div>
+      {userRole && (
+        <div className="sidebar-role" style={{ padding: '10px 14px 4px' }}>
+          <span className="badge badge-brand" style={{ fontSize: '0.68rem', background: 'rgba(13,122,95,0.25)', color: '#9FE0C6' }}>
+            {ROLE_LABELS[userRole]}
+          </span>
+        </div>
+      )}
 
       <nav className="sidebar-nav">
         {NAV_ITEMS.map((item, i) => {
           if ('section' in item) {
             return <div key={i} className="sidebar-section-label">{item.section}</div>
           }
-          const allowed = item.roles?.includes(userRole) ?? true
+          const allowed = !!userRole && (item.roles?.includes(userRole) ?? true)
           if (!allowed) return null
           const Icon = item.icon
           return (

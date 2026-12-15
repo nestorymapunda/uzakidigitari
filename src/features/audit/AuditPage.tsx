@@ -28,19 +28,32 @@ export function AuditPage() {
 
   async function loadLogs() {
     setLoading(true)
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('audit_logs')
-      .select('*, profiles(full_name)')
+      .select('*')
       .eq('business_id', activeBusiness!.id)
       .order('created_at', { ascending: false })
       .limit(100)
-    setLogs(data ?? [])
+    if (error) {
+      setLogs([])
+      setLoading(false)
+      return
+    }
+    const rows = data ?? []
+    const userIds = [...new Set(rows.map(row => row.user_id).filter(Boolean))]
+    const nameById: Record<string, string> = {}
+    if (userIds.length > 0) {
+      const { data: profiles } = await supabase.from('profiles').select('id, full_name').in('id', userIds)
+      for (const person of profiles ?? []) nameById[person.id] = person.full_name || ''
+    }
+    setLogs(rows.map(row => ({ ...row, actor_name: row.new_data?.actor_name || nameById[row.user_id] || '' })))
     setLoading(false)
   }
 
   const filtered = logs.filter(l =>
     l.action.toLowerCase().includes(search.toLowerCase()) ||
-    (l.profiles?.full_name ?? '').toLowerCase().includes(search.toLowerCase()) ||
+    (l.actor_name ?? '').toLowerCase().includes(search.toLowerCase()) ||
+    (l.new_data?.summary ?? '').toLowerCase().includes(search.toLowerCase()) ||
     (l.table_name ?? '').toLowerCase().includes(search.toLowerCase())
   )
 
@@ -97,7 +110,7 @@ export function AuditPage() {
                     {l.action}
                   </span>
                 </td>
-                <td style={{ fontSize: '0.8125rem' }}>{l.new_data?.actor_name || l.profiles?.full_name || 'Mfumo'}</td>
+                <td style={{ fontSize: '0.8125rem' }}>{l.actor_name || 'Mfumo'}</td>
                 <td style={{ fontSize: '0.8125rem', maxWidth: 420 }}>{l.new_data?.summary || l.table_name || '—'}</td>
               </tr>
             ))}
