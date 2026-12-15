@@ -257,6 +257,7 @@ export function EmployeesPage() {
 
   const [members, setMembers] = useState<MemberRow[]>([])
   const [loading, setLoading] = useState(true)
+  const [roleFilter, setRoleFilter] = useState<string | null>(null)
 
   // Modal state
   const [createModal, setCreateModal] = useState(false)
@@ -291,14 +292,24 @@ export function EmployeesPage() {
     setLoading(true)
     const { data, error } = await supabase
       .from('business_members')
-      .select('*, profiles(full_name, phone, avatar_url), branches(name)')
+      .select('*, branches(name)')
       .eq('business_id', activeBusiness!.id)
       .order('created_at')
 
     if (error) { toast.error('Hitilafu ya kupakia wafanyakazi'); setLoading(false); return }
 
-    // Load permissions for each non-admin member
     const rows = data ?? []
+    const userIds = rows.map(m => m.user_id).filter(Boolean)
+    const profileMap: Record<string, MemberRow['profiles']> = {}
+    if (userIds.length > 0) {
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('id, full_name, phone, avatar_url')
+        .in('id', userIds)
+      for (const profile of profiles ?? []) {
+        profileMap[profile.id] = profile
+      }
+    }
     const memberIds = rows.filter(m => m.role !== 'OWNER_ADMIN').map(m => m.id)
 
     let permMap: Record<string, string[]> = {}
@@ -314,7 +325,11 @@ export function EmployeesPage() {
       }
     }
 
-    setMembers(rows.map(m => ({ ...m, permissions: m.role === 'OWNER_ADMIN' ? ['all'] : (permMap[m.id] ?? []) })))
+    setMembers(rows.map(m => ({
+      ...m,
+      profiles: profileMap[m.user_id] ?? null,
+      permissions: m.role === 'OWNER_ADMIN' ? ['all'] : (permMap[m.id] ?? []),
+    })))
     setLoading(false)
   }
 
@@ -464,6 +479,7 @@ export function EmployeesPage() {
 
   // Count non-admin workers
   const workerCount = members.filter(m => m.role !== 'OWNER_ADMIN').length
+  const visibleMembers = roleFilter ? members.filter(m => m.role === roleFilter) : members
 
   // ─── Render ──────────────────────────────────────────────────────────────
   return (
@@ -504,12 +520,25 @@ export function EmployeesPage() {
 
       {/* Role Legend */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
-        {Object.entries(ROLE_LABELS).map(([role, label]) => (
-          <span key={role} style={{
-            padding: '4px 10px', borderRadius: 100, fontSize: '0.75rem', fontWeight: 600,
-            background: roleColors[role] + '20', color: roleColors[role], border: `1.5px solid ${roleColors[role]}40`,
-          }}>{label}</span>
-        ))}
+        {Object.entries(ROLE_LABELS).map(([role, label]) => {
+          const active = roleFilter === role
+          const count = members.filter(m => m.role === role).length
+          return (
+            <button
+              key={role}
+              type="button"
+              onClick={() => setRoleFilter(active ? null : role)}
+              style={{
+                padding: '4px 10px', borderRadius: 100, fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
+                background: active ? roleColors[role] : roleColors[role] + '20',
+                color: active ? '#fff' : roleColors[role],
+                border: `1.5px solid ${roleColors[role]}`,
+              }}
+            >
+              {label} ({count})
+            </button>
+          )
+        })}
       </div>
 
       {/* Members Table */}
@@ -532,17 +561,17 @@ export function EmployeesPage() {
               [...Array(4)].map((_, i) => (
                 <tr key={i}>{[...Array(8)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
               ))
-            ) : members.length === 0 ? (
+            ) : visibleMembers.length === 0 ? (
               <tr>
                 <td colSpan={8}>
                   <div className="empty-state" style={{ padding: '40px 0' }}>
                     <div className="empty-state-icon"><UserCheck size={28} /></div>
-                    <h3>Hakuna wafanyakazi bado</h3>
-                    {isAdmin && <p>Bonyeza "+ Ongeza Mfanyakazi" kuanza</p>}
+                    <h3>{roleFilter ? `Hakuna ${ROLE_LABELS[roleFilter] ?? 'wafanyakazi'}` : 'Hakuna wafanyakazi bado'}</h3>
+                    {isAdmin && !roleFilter && <p>Bonyeza "+ Ongeza Mfanyakazi" kuanza</p>}
                   </div>
                 </td>
               </tr>
-            ) : members.map(m => (
+            ) : visibleMembers.map(m => (
               <tr key={m.id} style={{ opacity: m.is_active ? 1 : 0.55 }}>
                 <td>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
