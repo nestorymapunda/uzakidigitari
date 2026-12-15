@@ -120,16 +120,14 @@ export function LoginPage() {
 
       clearLoginFailures(accountKey)
 
-      if (!isEmail) {
-        const { data: { user } } = await supabase.auth.getUser()
-        if (user) {
-          const { data: bizData } = await supabase.rpc('fn_get_employee_business', {
-            p_user_id: user.id,
-          })
-          if (!bizData?.found || !bizData.is_active) {
-            await supabase.auth.signOut()
-            throw new Error('Akaunti yako imezimwa. Wasiliana na msimamizi.')
-          }
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user?.user_metadata?.is_employee === true) {
+        const { data: bizData } = await supabase.rpc('fn_get_employee_business', {
+          p_user_id: user.id,
+        })
+        if (!bizData?.found || !bizData.is_active) {
+          await supabase.auth.signOut()
+          throw new Error('Akaunti yako imezimwa. Wasiliana na msimamizi.')
         }
       }
 

@@ -6,7 +6,7 @@ import { formatDateTime } from '../../lib/utils'
 import { usePermissions, ALL_PERMISSIONS, PERMISSION_GROUPS, DEFAULT_PERMISSIONS_BY_ROLE } from '../../hooks/usePermissions'
 import {
   Plus, X, ToggleLeft, ToggleRight, Eye, EyeOff,
-  Shield, Key, Pencil, UserCheck, AlertTriangle,
+  Shield, Key, Pencil, UserCheck, AlertTriangle, Trash2,
   ChevronDown, ChevronUp, CheckSquare, Square,
   User, Phone, Briefcase, Lock, Activity,
 } from 'lucide-react'
@@ -335,6 +335,10 @@ export function EmployeesPage() {
 
   // ─── Create Employee ─────────────────────────────────────────────────────
   async function onCreateEmployee(data: CreateForm) {
+    if (['CASHIER', 'STOREKEEPER', 'MPESA_AGENT'].includes(data.role) && !data.branch_id) {
+      toast.error('Chagua tawi la mfanyakazi huyu')
+      return
+    }
     if (data.password !== data.confirm_password) {
       createForm.setError('confirm_password', { message: 'Maneno ya siri hayafanani' })
       return
@@ -381,6 +385,10 @@ export function EmployeesPage() {
 
   async function onEditEmployee(data: EditForm) {
     if (!editModal) return
+    if (['CASHIER', 'STOREKEEPER', 'MPESA_AGENT'].includes(data.role) && !data.branch_id) {
+      toast.error('Chagua tawi la mfanyakazi huyu')
+      return
+    }
     try {
       const { error } = await supabase.rpc('fn_update_employee', {
         p_member_id: editModal.id,
@@ -402,6 +410,24 @@ export function EmployeesPage() {
   }
 
   // ─── Toggle Active ───────────────────────────────────────────────────────
+  async function removeEmployee(m: MemberRow) {
+    if (m.role === 'OWNER_ADMIN') {
+      toast.error('Mmiliki hawezi kuondolewa')
+      return
+    }
+    const name = m.profiles?.full_name ?? m.username ?? 'mfanyakazi huyu'
+    if (!confirm(`Ondoa ${name} kwenye mfumo? Hawezi kuingia tena.`)) return
+    try {
+      const { error } = await supabase.rpc('fn_delete_employee', { p_member_id: m.id })
+      if (error) throw error
+      toast.success(`${name} ameondolewa`)
+      if (viewModal?.id === m.id) setViewModal(null)
+      loadMembers()
+    } catch (err: any) {
+      toast.error(err.message ?? 'Imeshindwa kumwondoa mfanyakazi')
+    }
+  }
+
   async function confirmToggleActive(m: MemberRow) {
     if (m.is_active) {
       // Deactivating — show confirmation
@@ -554,16 +580,17 @@ export function EmployeesPage() {
               <th>Hali</th>
               <th>Mara ya Mwisho</th>
               <th>Vitendo</th>
+              <th>Ondoa</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               [...Array(4)].map((_, i) => (
-                <tr key={i}>{[...Array(8)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
+                <tr key={i}>{[...Array(9)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
               ))
             ) : visibleMembers.length === 0 ? (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={9}>
                   <div className="empty-state" style={{ padding: '40px 0' }}>
                     <div className="empty-state-icon"><UserCheck size={28} /></div>
                     <h3>{roleFilter ? `Hakuna ${ROLE_LABELS[roleFilter] ?? 'wafanyakazi'}` : 'Hakuna wafanyakazi bado'}</h3>
@@ -651,6 +678,18 @@ export function EmployeesPage() {
                       <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>Mmiliki</span>
                     )}
                   </div>
+                </td>
+                <td>
+                  {m.role !== 'OWNER_ADMIN' && isAdmin && (
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => removeEmployee(m)}
+                      title="Ondoa kwenye mfumo"
+                      style={{ color: 'var(--color-danger)' }}
+                    >
+                      <Trash2 size={14} /> Ondoa
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -753,9 +792,9 @@ export function EmployeesPage() {
                       </span>
                     </div>
                     <div className="form-group">
-                      <label className="form-label">Tawi (hiari)</label>
+                      <label className="form-label">Tawi</label>
                       <select className="form-control" {...createForm.register('branch_id')}>
-                        <option value="">Matawi yote</option>
+                        <option value="">Matawi yote (meneja na mhasibu)</option>
                         {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                       </select>
                     </div>

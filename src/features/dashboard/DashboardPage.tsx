@@ -36,7 +36,7 @@ const QUICK_ACTIONS = [
 ]
 
 export function DashboardPage() {
-  const { activeBusiness, activeBranch } = useAuth()
+  const { activeBusiness, activeBranch, user } = useAuth()
   const [quickOpen, setQuickOpen] = useState(false)
   const [kpis, setKpis] = useState<KPIs | null>(null)
   const [loading, setLoading] = useState(true)
@@ -263,7 +263,9 @@ export function DashboardPage() {
         <div className="empty-state-icon"><Package size={28} /></div>
         <h3>Hakuna biashara iliyochaguliwa</h3>
         <p>Tafadhali chagua biashara na tawi ili kuona dashibodi</p>
-        <Link to="/onboarding" className="btn btn-primary">Unda Biashara →</Link>
+        {user?.user_metadata?.is_employee !== true && (
+          <Link to="/onboarding" className="btn btn-primary">Unda Biashara →</Link>
+        )}
       </div>
     )
   }
