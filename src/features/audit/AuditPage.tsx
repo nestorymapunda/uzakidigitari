@@ -37,7 +37,8 @@ export function AuditPage() {
   const [logs, setLogs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [day, setDay] = useState('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
   const [deleting, setDeleting] = useState(false)
 
   const [notesOpen, setNotesOpen] = useState(false)
@@ -50,9 +51,11 @@ export function AuditPage() {
 
   const isOwner = myMembership?.role === 'OWNER_ADMIN'
 
+  const rangeReady = Boolean(fromDate && toDate && fromDate <= toDate)
+
   useEffect(() => {
     if (activeBusiness) loadLogs()
-  }, [activeBusiness?.id, day])
+  }, [activeBusiness?.id, fromDate, toDate])
 
   async function loadLogs() {
     setLoading(true)
@@ -61,9 +64,9 @@ export function AuditPage() {
       .select('*')
       .eq('business_id', activeBusiness!.id)
       .order('created_at', { ascending: false })
-    if (day) {
-      const start = new Date(`${day}T00:00:00`)
-      const end = new Date(`${day}T23:59:59.999`)
+    if (fromDate && toDate && fromDate <= toDate) {
+      const start = new Date(`${fromDate}T00:00:00`)
+      const end = new Date(`${toDate}T23:59:59.999`)
       query = query.gte('created_at', start.toISOString()).lte('created_at', end.toISOString())
     } else {
       query = query.limit(100)
@@ -85,13 +88,14 @@ export function AuditPage() {
     setLoading(false)
   }
 
-  async function deleteSelectedDay() {
-    if (!day || !activeBusiness || !isOwner) return
-    if (!confirm(`Futa rekodi zote za ukaguzi za ${formatDate(day)}?`)) return
+  async function deleteSelectedRange() {
+    if (!rangeReady || !activeBusiness || !isOwner) return
+    if (!confirm(`Futa rekodi zote za ukaguzi kuanzia ${formatDate(fromDate)} hadi ${formatDate(toDate)}?`)) return
     setDeleting(true)
-    const { data, error } = await supabase.rpc('fn_delete_audit_logs_for_date', {
+    const { data, error } = await supabase.rpc('fn_delete_audit_logs_for_range', {
       p_business_id: activeBusiness.id,
-      p_date: day,
+      p_from: fromDate,
+      p_to: toDate,
     })
     setDeleting(false)
     if (error) {
@@ -172,7 +176,7 @@ export function AuditPage() {
         <div>
           <h1 className="page-title">Ukaguzi wa Mfumo</h1>
           <p className="page-subtitle">
-            {day ? `Rekodi za ${formatDate(day)}` : 'Rekodi ya vitendo vyote vya mfumo (100 vya hivi karibuni)'}
+            {rangeReady ? `Rekodi kuanzia ${formatDate(fromDate)} hadi ${formatDate(toDate)}` : 'Rekodi ya vitendo vyote vya mfumo (100 vya hivi karibuni)'}
           </p>
         </div>
         {isOwner && (
@@ -188,21 +192,24 @@ export function AuditPage() {
           <input className="form-control" placeholder="Tafuta kitendo, mtumiaji..." style={{ paddingLeft: 34 }}
             value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <input
-          className="form-control"
-          type="date"
-          value={day}
-          onChange={event => setDay(event.target.value)}
-          aria-label="Chagua tarehe"
-          style={{ width: 170 }}
-        />
-        {day && (
-          <button className="btn btn-ghost" type="button" onClick={() => setDay('')}>Ondoa kichujio</button>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+          Kuanzia
+          <input className="form-control" type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} aria-label="Tarehe ya kuanzia" style={{ width: 160 }} />
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+          Mpaka
+          <input className="form-control" type="date" value={toDate} onChange={event => setToDate(event.target.value)} aria-label="Tarehe ya mwisho" style={{ width: 160 }} />
+        </label>
+        {(fromDate || toDate) && (
+          <button className="btn btn-ghost" type="button" onClick={() => { setFromDate(''); setToDate('') }}>Ondoa kichujio</button>
         )}
-        {day && isOwner && (
-          <button className="btn btn-danger" type="button" disabled={deleting} onClick={deleteSelectedDay}>
-            <Trash2 size={15} /> Futa rekodi za tarehe hii
+        {rangeReady && isOwner && (
+          <button className="btn btn-danger" type="button" disabled={deleting} onClick={deleteSelectedRange}>
+            <Trash2 size={15} /> Futa rekodi za muda huu
           </button>
+        )}
+        {fromDate && toDate && fromDate > toDate && (
+          <span style={{ color: 'var(--color-danger)', fontSize: '0.8rem' }}>Tarehe ya kuanzia iwe kabla ya tarehe ya mwisho</span>
         )}
       </div>
 
@@ -227,7 +234,7 @@ export function AuditPage() {
                   <div className="empty-state" style={{ padding: '40px 0' }}>
                     <div className="empty-state-icon"><Shield size={28} /></div>
                     <h3>Hakuna rekodi za ukaguzi</h3>
-                    <p>{day ? 'Hakuna kitu kilichorekodiwa tarehe hii' : 'Vitendo vya mfumo vitaonekana hapa'}</p>
+                    <p>{rangeReady ? 'Hakuna kitu kilichorekodiwa katika muda huu' : 'Vitendo vya mfumo vitaonekana hapa'}</p>
                   </div>
                 </td>
               </tr>
