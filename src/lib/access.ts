@@ -1,11 +1,12 @@
 export type AppRole =
   | 'OWNER_ADMIN'
   | 'MANAGER'
+  | 'ACCOUNTANT'
   | 'CASHIER'
   | 'STOREKEEPER'
   | 'MPESA_AGENT'
 
-const ALL_ROLES: AppRole[] = ['OWNER_ADMIN', 'MANAGER', 'CASHIER', 'STOREKEEPER', 'MPESA_AGENT']
+const ALL_ROLES: AppRole[] = ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER', 'STOREKEEPER', 'MPESA_AGENT']
 
 /** Longest-prefix match. Detail routes such as /risiti/:id inherit the parent. */
 const ROUTE_ACCESS: { prefix: string; roles: AppRole[] }[] = [
@@ -13,16 +14,16 @@ const ROUTE_ACCESS: { prefix: string; roles: AppRole[] }[] = [
   { prefix: '/pos', roles: ['OWNER_ADMIN', 'MANAGER', 'CASHIER'] },
   { prefix: '/bidhaa', roles: ['OWNER_ADMIN', 'MANAGER', 'STOREKEEPER'] },
   { prefix: '/stock', roles: ['OWNER_ADMIN', 'MANAGER', 'STOREKEEPER'] },
-  { prefix: '/mauzo', roles: ['OWNER_ADMIN', 'MANAGER', 'CASHIER', 'STOREKEEPER'] },
+  { prefix: '/mauzo', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER', 'STOREKEEPER'] },
   { prefix: '/uhamisho', roles: ['OWNER_ADMIN', 'MANAGER', 'STOREKEEPER'] },
-  { prefix: '/risiti', roles: ['OWNER_ADMIN', 'MANAGER', 'CASHIER'] },
-  { prefix: '/mpesa', roles: ['OWNER_ADMIN', 'MANAGER', 'MPESA_AGENT'] },
-  { prefix: '/matumizi', roles: ['OWNER_ADMIN', 'MANAGER'] },
-  { prefix: '/wateja', roles: ['OWNER_ADMIN', 'MANAGER', 'CASHIER'] },
+  { prefix: '/risiti', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER'] },
+  { prefix: '/mpesa', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'MPESA_AGENT'] },
+  { prefix: '/matumizi', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT'] },
+  { prefix: '/wateja', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER'] },
   { prefix: '/wauzaji', roles: ['OWNER_ADMIN', 'MANAGER'] },
   { prefix: '/matawi', roles: ['OWNER_ADMIN', 'MANAGER'] },
   { prefix: '/wafanyakazi', roles: ['OWNER_ADMIN'] },
-  { prefix: '/ripoti', roles: ['OWNER_ADMIN', 'MANAGER'] },
+  { prefix: '/ripoti', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT'] },
   { prefix: '/ukaguzi', roles: ['OWNER_ADMIN'] },
   { prefix: '/arifa', roles: ALL_ROLES },
   { prefix: '/mazungumzo', roles: ALL_ROLES },
@@ -39,6 +40,8 @@ export function homeForRole(role?: string | null): string {
       return '/stock'
     case 'MPESA_AGENT':
       return '/mpesa'
+    case 'ACCOUNTANT':
+      return '/ripoti'
     default:
       return '/dashibodi'
   }
