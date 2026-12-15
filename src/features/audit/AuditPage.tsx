@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
-import { formatDateTime } from '../../lib/utils'
-import { Shield, Search } from 'lucide-react'
-
+import { formatDate, formatDateTime } from '../../lib/utils'
+import { BookMarked, Eye, EyeOff, Shield, Search, Trash2, X } from 'lucide-react'
+import toast from 'react-hot-toast'
 
 const ACTION_COLORS: Record<string, string> = {
   SALE_CREATED: '#0A5C45',
@@ -16,24 +16,59 @@ const ACTION_COLORS: Record<string, string> = {
   EXPENSE_RECORDED: '#F59E0B',
 }
 
+interface OwnerNote {
+  id: string
+  note_date: string
+  body: string
+  is_hidden: boolean
+  created_at: string
+}
+
+function localDay(value: string) {
+  const date = new Date(value)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 export function AuditPage() {
-  const { activeBusiness } = useAuth()
+  const { activeBusiness, user, myMembership } = useAuth()
   const [logs, setLogs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [day, setDay] = useState('')
+  const [deleting, setDeleting] = useState(false)
+
+  const [notesOpen, setNotesOpen] = useState(false)
+  const [notes, setNotes] = useState<OwnerNote[]>([])
+  const [notesLoading, setNotesLoading] = useState(false)
+  const [showHidden, setShowHidden] = useState(false)
+  const [noteDate, setNoteDate] = useState(() => localDay(new Date().toISOString()))
+  const [noteBody, setNoteBody] = useState('')
+  const [savingNote, setSavingNote] = useState(false)
+
+  const isOwner = myMembership?.role === 'OWNER_ADMIN'
 
   useEffect(() => {
     if (activeBusiness) loadLogs()
-  }, [activeBusiness?.id])
+  }, [activeBusiness?.id, day])
 
   async function loadLogs() {
     setLoading(true)
-    const { data, error } = await supabase
+    let query = supabase
       .from('audit_logs')
       .select('*')
       .eq('business_id', activeBusiness!.id)
       .order('created_at', { ascending: false })
-      .limit(100)
+    if (day) {
+      const start = new Date(`${day}T00:00:00`)
+      const end = new Date(`${day}T23:59:59.999`)
+      query = query.gte('created_at', start.toISOString()).lte('created_at', end.toISOString())
+    } else {
+      query = query.limit(100)
+    }
+    const { data, error } = await query
     if (error) {
       setLogs([])
       setLoading(false)
@@ -50,26 +85,125 @@ export function AuditPage() {
     setLoading(false)
   }
 
+  async function deleteSelectedDay() {
+    if (!day || !activeBusiness || !isOwner) return
+    if (!confirm(`Futa rekodi zote za ukaguzi za ${formatDate(day)}?`)) return
+    setDeleting(true)
+    const { data, error } = await supabase.rpc('fn_delete_audit_logs_for_date', {
+      p_business_id: activeBusiness.id,
+      p_date: day,
+    })
+    setDeleting(false)
+    if (error) {
+      toast.error(error.message || 'Imeshindwa kufuta rekodi')
+      return
+    }
+    toast.success(`${data ?? 0} rekodi zimefutwa`)
+    loadLogs()
+  }
+
+  async function loadNotes() {
+    if (!activeBusiness) return
+    setNotesLoading(true)
+    const { data, error } = await supabase
+      .from('owner_notes')
+      .select('id, note_date, body, is_hidden, created_at')
+      .eq('business_id', activeBusiness.id)
+      .order('note_date', { ascending: false })
+      .order('created_at', { ascending: false })
+    setNotesLoading(false)
+    if (error) {
+      toast.error('Imeshindwa kupakia kumbukumbu')
+      return
+    }
+    setNotes(data ?? [])
+  }
+
+  function openNotes() {
+    setNotesOpen(true)
+    void loadNotes()
+  }
+
+  async function saveNote(event: FormEvent) {
+    event.preventDefault()
+    const body = noteBody.trim()
+    if (!body || !noteDate || !activeBusiness || !user) return
+    setSavingNote(true)
+    const { error } = await supabase.from('owner_notes').insert({
+      business_id: activeBusiness.id,
+      note_date: noteDate,
+      body,
+      created_by: user.id,
+    })
+    setSavingNote(false)
+    if (error) {
+      toast.error('Kumbukumbu haijahifadhiwa')
+      return
+    }
+    setNoteBody('')
+    toast.success('Kumbukumbu imehifadhiwa')
+    loadNotes()
+  }
+
+  async function toggleNote(note: OwnerNote) {
+    const { error } = await supabase.from('owner_notes').update({ is_hidden: !note.is_hidden }).eq('id', note.id)
+    if (error) toast.error('Imeshindwa kubadilisha kumbukumbu')
+    else setNotes(current => current.map(item => item.id === note.id ? { ...item, is_hidden: !item.is_hidden } : item))
+  }
+
+  async function deleteNote(note: OwnerNote) {
+    if (!confirm('Futa kumbukumbu hii?')) return
+    const { error } = await supabase.from('owner_notes').delete().eq('id', note.id)
+    if (error) toast.error('Imeshindwa kufuta kumbukumbu')
+    else setNotes(current => current.filter(item => item.id !== note.id))
+  }
+
   const filtered = logs.filter(l =>
     l.action.toLowerCase().includes(search.toLowerCase()) ||
     (l.actor_name ?? '').toLowerCase().includes(search.toLowerCase()) ||
     (l.new_data?.summary ?? '').toLowerCase().includes(search.toLowerCase()) ||
     (l.table_name ?? '').toLowerCase().includes(search.toLowerCase())
   )
+  const visibleNotes = showHidden ? notes : notes.filter(note => !note.is_hidden)
 
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">Ukaguzi wa Mfumo</h1>
-          <p className="page-subtitle">Rekodi ya vitendo vyote vya mfumo (100 vya hivi karibuni)</p>
+          <p className="page-subtitle">
+            {day ? `Rekodi za ${formatDate(day)}` : 'Rekodi ya vitendo vyote vya mfumo (100 vya hivi karibuni)'}
+          </p>
         </div>
+        {isOwner && (
+          <button className="btn btn-primary" type="button" onClick={openNotes}>
+            <BookMarked size={16} /> Kumbukumbu
+          </button>
+        )}
       </div>
 
-      <div style={{ position: 'relative', maxWidth: 400, marginBottom: 20 }}>
-        <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
-        <input className="form-control" placeholder="Tafuta kitendo, mtumiaji..." style={{ paddingLeft: 34 }}
-          value={search} onChange={e => setSearch(e.target.value)} />
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 20 }}>
+        <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: 400 }}>
+          <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
+          <input className="form-control" placeholder="Tafuta kitendo, mtumiaji..." style={{ paddingLeft: 34 }}
+            value={search} onChange={e => setSearch(e.target.value)} />
+        </div>
+        <input
+          className="form-control"
+          type="date"
+          value={day}
+          onChange={event => setDay(event.target.value)}
+          aria-label="Chagua tarehe"
+          style={{ width: 170 }}
+        />
+        {day && (
+          <button className="btn btn-ghost" type="button" onClick={() => setDay('')}>Ondoa kichujio</button>
+        )}
+        {day && isOwner && (
+          <button className="btn btn-danger" type="button" disabled={deleting} onClick={deleteSelectedDay}>
+            <Trash2 size={15} /> Futa rekodi za tarehe hii
+          </button>
+        )}
       </div>
 
       <div className="table-wrapper">
@@ -93,7 +227,7 @@ export function AuditPage() {
                   <div className="empty-state" style={{ padding: '40px 0' }}>
                     <div className="empty-state-icon"><Shield size={28} /></div>
                     <h3>Hakuna rekodi za ukaguzi</h3>
-                    <p>Vitendo vya mfumo vitaonekana hapa</p>
+                    <p>{day ? 'Hakuna kitu kilichorekodiwa tarehe hii' : 'Vitendo vya mfumo vitaonekana hapa'}</p>
                   </div>
                 </td>
               </tr>
@@ -117,6 +251,58 @@ export function AuditPage() {
           </tbody>
         </table>
       </div>
+
+      {notesOpen && (
+        <div className="modal-overlay" onClick={() => setNotesOpen(false)}>
+          <div className="modal" style={{ maxWidth: 560, maxHeight: '88vh', overflow: 'auto' }} onClick={event => event.stopPropagation()}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <BookMarked size={18} /> Kumbukumbu
+              </h2>
+              <button className="btn btn-ghost btn-icon" type="button" onClick={() => setNotesOpen(false)}><X size={18} /></button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <form onSubmit={saveNote} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="form-group">
+                  <label className="form-label">Tarehe</label>
+                  <input className="form-control" type="date" required value={noteDate} onChange={event => setNoteDate(event.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Maelezo</label>
+                  <textarea className="form-control" rows={3} required maxLength={2000} placeholder="Andika kumbukumbu ya tarehe hii..." value={noteBody} onChange={event => setNoteBody(event.target.value)} />
+                </div>
+                <button className="btn btn-primary" type="submit" disabled={savingNote || !noteBody.trim()}>Hifadhi</button>
+              </form>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem' }}>
+                <input type="checkbox" checked={showHidden} onChange={event => setShowHidden(event.target.checked)} />
+                Onyesha zilizofichwa
+              </label>
+
+              {notesLoading ? (
+                <p style={{ color: 'var(--color-text-muted)' }}>Inapakia...</p>
+              ) : visibleNotes.length === 0 ? (
+                <p style={{ color: 'var(--color-text-muted)' }}>Hakuna kumbukumbu bado</p>
+              ) : visibleNotes.map(note => (
+                <div key={note.id} className="card" style={{ padding: 12, opacity: note.is_hidden ? 0.55 : 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                    <strong>{formatDate(note.note_date)}</strong>
+                    <span style={{ display: 'flex', gap: 6 }}>
+                      <button className="btn btn-ghost btn-sm" type="button" onClick={() => toggleNote(note)}>
+                        {note.is_hidden ? <><Eye size={14} /> Onyesha</> : <><EyeOff size={14} /> Ficha</>}
+                      </button>
+                      <button className="btn btn-ghost btn-sm" type="button" onClick={() => deleteNote(note)} style={{ color: 'var(--color-danger)' }}>
+                        <Trash2 size={14} /> Futa
+                      </button>
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{note.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
