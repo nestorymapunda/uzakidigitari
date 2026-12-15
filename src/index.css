@@ -1930,6 +1930,40 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   border-radius: 18px 18px 18px 4px;
 }
 
+.bubble { cursor: pointer; }
+.bubble.is-selected { outline: 2px solid #0A5C45; outline-offset: 2px; }
+.bubble-mine.is-selected { outline-color: #083d2e; }
+
+.bubble-quote {
+  border-left: 3px solid currentColor;
+  background: rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+}
+.bubble-mine .bubble-quote { background: rgba(255, 255, 255, 0.16); }
+.bubble-quote strong { display: block; font-size: 0.72rem; }
+.bubble-quote p {
+  margin: 0;
+  font-size: 0.78rem;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bubble-reply {
+  position: absolute;
+  top: 8px;
+  right: 26px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
+  cursor: pointer;
+  padding: 0;
+}
+
 .bubble-delete {
   position: absolute;
   top: 8px;
@@ -1942,7 +1976,63 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   padding: 0;
 }
 
+.chat-reply-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 12px;
+  padding: 8px 10px;
+  background: #e7f3ee;
+  border-left: 3px solid #0A5C45;
+  border-radius: 8px;
+}
+.chat-reply-bar p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-reply-bar button {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--color-text-muted);
+}
+
+.chat-mentions {
+  position: absolute;
+  left: 12px;
+  right: 88px;
+  bottom: calc(100% + 6px);
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(16, 24, 32, 0.12);
+  overflow: hidden;
+  z-index: 5;
+}
+.chat-mentions button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.chat-mentions button:hover { background: #e7f3ee; }
+
+.mention {
+  font-weight: 700;
+  color: #0A5C45;
+}
+.bubble-mine .mention { color: #d8fff0; }
+
 .chat-compose {
+  position: relative;
   display: flex;
   gap: 8px;
   padding: 12px;
