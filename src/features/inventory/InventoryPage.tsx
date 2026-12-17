@@ -26,11 +26,7 @@ export function InventoryPage() {
       .eq('branch_id', activeBranch!.id)
       .order('quantity_on_hand')
     const rows = data ?? []
-    const removed = rows.filter((row: any) => row.products && row.products.is_active === false)
-    if (removed.length > 0) {
-      await supabase.from('inventory').delete().in('id', removed.map((row: any) => row.id))
-    }
-    setInventory(rows.filter((row: any) => !row.products || row.products.is_active !== false))
+    setInventory(rows.filter((row: any) => row.products?.is_active !== false))
     setLoading(false)
   }
 
@@ -97,27 +93,13 @@ export function InventoryPage() {
 
   async function deleteStockItem(item: any) {
     const name = item.products?.name ?? 'bidhaa'
-    if (!confirm(`Futa "${name}" kwenye tawi hili? Itaondolewa pia kwenye bidhaa za tawi hili.`)) return
-    const { error: stockError } = await supabase.from('inventory').delete().eq('id', item.id)
-    if (stockError) {
-      toast.error('Hitilafu ya kufuta stock')
+    if (!confirm(`Futa kabisa "${name}"? Itaondolewa kwenye database. Jina hili linaweza tumika tena.`)) return
+    const { error } = await supabase.from('products').delete().eq('id', item.product_id)
+    if (error) {
+      toast.error('Hitilafu ya kufuta bidhaa')
       return
     }
-    const { count } = await supabase
-      .from('inventory')
-      .select('id', { count: 'exact', head: true })
-      .eq('product_id', item.product_id)
-    if ((count ?? 0) === 0) {
-      const { error } = await supabase
-        .from('products')
-        .update({ is_active: false, updated_at: new Date().toISOString() })
-        .eq('id', item.product_id)
-      if (error) {
-        toast.error('Hitilafu ya kufuta bidhaa')
-        return
-      }
-    }
-    toast.success('Imeondolewa kwenye stock na bidhaa za tawi hili')
+    toast.success('Bidhaa imefutwa kabisa')
     load()
   }
 

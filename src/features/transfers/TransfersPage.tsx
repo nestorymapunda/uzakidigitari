@@ -186,6 +186,7 @@ export function TransfersPage() {
         .insert(data.items.map(i => ({
           transfer_id: transfer.id,
           product_id: i.product_id,
+          product_name: available.get(i.product_id)?.name ?? null,
           quantity_sent: i.quantity_sent,
         })))
       if (itemErr) throw itemErr

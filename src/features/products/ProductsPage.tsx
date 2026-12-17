@@ -176,7 +176,7 @@ export function ProductsPage() {
         if (!activeBranch) throw new Error('Chagua tawi kabla ya kuongeza bidhaa')
         const { data: inserted, error: insertError } = await supabase
           .from('products')
-          .insert({ ...payload, business_id: activeBusiness!.id })
+          .insert({ ...payload, business_id: activeBusiness!.id, is_active: true })
           .select('id')
           .single()
         if (insertError) throw insertError
@@ -212,25 +212,18 @@ export function ProductsPage() {
   }
 
   async function deleteProduct(p: Product) {
-    if (!activeBranch) return
-    if (!confirm(`Futa bidhaa "${p.name}" kwenye ${activeBranch.name}? Itaondolewa pia kwenye stock ya tawi hili.`)) return
-    const { error: stockError } = await supabase
-      .from('inventory')
+    if (!activeBusiness) return
+    if (!confirm(`Futa kabisa "${p.name}"? Itaondolewa kwenye database. Jina hili linaweza tumika tena.`)) return
+    const { error } = await supabase
+      .from('products')
       .delete()
-      .eq('product_id', p.id)
-      .eq('branch_id', activeBranch.id)
-    if (stockError) {
-      toast.error('Hitilafu ya kufuta stock')
+      .eq('id', p.id)
+      .eq('business_id', activeBusiness.id)
+    if (error) {
+      toast.error('Hitilafu ya kufuta bidhaa')
       return
     }
-    const { count } = await supabase
-      .from('inventory')
-      .select('id', { count: 'exact', head: true })
-      .eq('product_id', p.id)
-    if ((count ?? 0) === 0) {
-      await supabase.from('products').update({ is_active: false, updated_at: new Date().toISOString() }).eq('id', p.id)
-    }
-    toast.success('Bidhaa imefutwa kwenye bidhaa na stock ya tawi hili')
+    toast.success('Bidhaa imefutwa kabisa')
     loadProducts()
   }
 

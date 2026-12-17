@@ -200,9 +200,10 @@ export function TransferDetailPage() {
                 const diff = item.quantity_received != null
                   ? item.quantity_received - item.quantity_sent
                   : null
+                const productName = item.product?.name ?? item.product_name ?? 'Bidhaa iliyofutwa'
                 return (
                   <tr key={item.id}>
-                    <td style={{ fontWeight: 600 }}>{item.product?.name}</td>
+                    <td style={{ fontWeight: 600 }}>{productName}</td>
                     <td>{item.product?.unit}</td>
                     <td>{item.quantity_sent}</td>
                     <td>{item.quantity_received ?? '—'}</td>
@@ -235,7 +236,7 @@ export function TransferDetailPage() {
                 </p>
                 {transfer.items?.map((item: any, i: number) => (
                   <div key={item.id} className="form-group">
-                    <label className="form-label">{item.product?.name} (Ilitumwa: {item.quantity_sent})</label>
+                    <label className="form-label">{item.product?.name ?? item.product_name ?? 'Bidhaa iliyofutwa'} (Ilitumwa: {item.quantity_sent})</label>
                     <input className="form-control" type="number" step="any" min={0}
                       defaultValue={item.quantity_sent}
                       {...register(`qty_${i}` as any)} />
