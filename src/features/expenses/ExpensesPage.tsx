@@ -6,6 +6,7 @@ import { Plus, Wallet, X } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import type { Expense } from '../../lib/types'
+import { ListPager, pageRows } from '../../components/ListPager'
 
 const CATEGORIES = [
   'Pango', 'Umeme', 'Maji', 'Usafiri', 'Mishahara', 'Ununuzi wa Bidhaa',
@@ -24,6 +25,7 @@ export function ExpensesPage() {
   const { activeBusiness, activeBranch, user } = useAuth()
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(0)
   const [modalOpen, setModalOpen] = useState(false)
   const [dateFrom, setDateFrom] = useState(() => {
     const d = new Date(); d.setDate(1)
@@ -39,7 +41,10 @@ export function ExpensesPage() {
   })
 
   useEffect(() => {
-    if (activeBusiness && activeBranch) loadExpenses()
+    if (activeBusiness && activeBranch) {
+      setPage(0)
+      loadExpenses()
+    }
   }, [activeBusiness?.id, activeBranch?.id, dateFrom, dateTo])
 
   async function loadExpenses() {
@@ -101,8 +106,9 @@ export function ExpensesPage() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 20 }}>
+      <div className="expenses-layout" style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 20 }}>
         {/* Expenses List */}
+        <div>
         <div className="table-wrapper">
           <table>
             <thead>
@@ -128,7 +134,7 @@ export function ExpensesPage() {
                     </div>
                   </td>
                 </tr>
-              ) : expenses.map(e => (
+              ) : pageRows(expenses, page).map(e => (
                 <tr key={e.id}>
                   <td style={{ fontSize: '0.8125rem' }}>{formatDate(e.expense_date)}</td>
                   <td><span className="badge badge-info">{e.category}</span></td>
@@ -143,6 +149,8 @@ export function ExpensesPage() {
               ))}
             </tbody>
           </table>
+        </div>
+        {!loading && <ListPager page={page} total={expenses.length} onPage={setPage} />}
         </div>
 
         {/* Summary by Category */}

@@ -7,6 +7,7 @@ import {
   Wallet, Package, Users, Truck, CreditCard, Smartphone, UserCheck,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { ListPager, pageRows } from '../../components/ListPager'
 
 const REPORT_TYPES: { key: string; label: string; icon: LucideIcon; color: string }[] = [
   { key: 'mauzo_ya_siku', label: 'Ripoti ya Mauzo ya Siku', icon: TrendingUp, color: '#0A5C45' },
@@ -73,6 +74,7 @@ export function ReportsPage() {
   const [weekPoints, setWeekPoints] = useState<DayPoint[]>([])
   const [monthPoints, setMonthPoints] = useState<DayPoint[]>([])
   const [frequent, setFrequent] = useState<FrequentProduct[]>([])
+  const [reportPage, setReportPage] = useState(0)
 
   useEffect(() => {
     if (activeBusiness && activeBranch) loadMonthly()
@@ -170,6 +172,7 @@ export function ReportsPage() {
     setLoading(true)
     setSelectedReport(reportKey)
     setReportData(null)
+    setReportPage(0)
 
     try {
       let data: ReportData = { rows: [], columns: [], title: '', summary: '' }
@@ -497,7 +500,7 @@ export function ReportsPage() {
       </div>
 
       {/* Date Range */}
-      <div style={{ display: 'flex', gap: 10, marginBottom: 24, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+      <div className="report-dates">
         <div className="form-group" style={{ marginBottom: 0 }}>
           <label className="form-label" style={{ marginBottom: 4 }}>Kuanzia</label>
           <input className="form-control" type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
@@ -508,46 +511,33 @@ export function ReportsPage() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '260px 1fr', gap: 20 }}>
-        {/* Report List */}
-        <div>
-          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-            {REPORT_TYPES.map((r, i) => {
-              const Icon = r.icon
-              const isActive = selectedReport === r.key
-              return (
-                <button key={r.key} onClick={() => runReport(r.key)}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', width: '100%',
-                    background: isActive ? 'var(--color-brand-xlight)' : 'transparent',
-                    border: 'none', borderBottom: i < REPORT_TYPES.length - 1 ? '1px solid var(--color-border)' : 'none',
-                    cursor: 'pointer', textAlign: 'left',
-                    borderLeft: isActive ? `3px solid ${r.color}` : '3px solid transparent',
-                    transition: 'all 0.12s',
-                  }}>
-                  <div style={{
-                    width: 30, height: 30, borderRadius: 8, flexShrink: 0,
-                    background: r.color + '18',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <Icon size={15} color={r.color} />
-                  </div>
-                  <span style={{ fontSize: '0.875rem', fontWeight: isActive ? 700 : 400, color: isActive ? r.color : 'var(--color-text)' }}>
-                    {r.label}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
+      <div className="report-picker">
+        {REPORT_TYPES.map(r => {
+          const Icon = r.icon
+          const isActive = selectedReport === r.key
+          return (
+            <button
+              key={r.key}
+              type="button"
+              className={`report-pick${isActive ? ' is-active' : ''}`}
+              onClick={() => runReport(r.key)}
+              style={{ ['--report-tone' as string]: r.color }}
+            >
+              <span className="report-pick-icon">
+                <Icon size={16} color={r.color} />
+              </span>
+              <span>{r.label}</span>
+            </button>
+          )
+        })}
+      </div>
 
-        {/* Report Output */}
-        <div>
+      <div className="report-output">
           {!selectedReport && (
-            <div className="empty-state" style={{ padding: '60px 0' }}>
+            <div className="empty-state" style={{ padding: '48px 16px' }}>
               <div className="empty-state-icon"><BarChart2 size={32} /></div>
               <h3>Chagua aina ya ripoti</h3>
-              <p>Bonyeza ripoti upande wa kushoto kuona taarifa</p>
+              <p>Bonyeza ripoti hapo juu kuona taarifa</p>
             </div>
           )}
 
@@ -578,7 +568,8 @@ export function ReportsPage() {
                   Hakuna data kwa kipindi hiki
                 </div>
               ) : (
-                <div style={{ overflowX: 'auto' }}>
+                <>
+                <div className="report-screen-table" style={{ overflowX: 'auto' }}>
                   <table>
                     <thead>
                       <tr>
@@ -586,7 +577,7 @@ export function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {reportData.rows.map((row, i) => (
+                      {pageRows(reportData.rows, reportPage).map((row, i) => (
                         <tr key={i}>
                           {reportData.columns.map(col => (
                             <td key={col} style={{ fontSize: '0.8125rem' }}>{row[col]}</td>
@@ -605,10 +596,38 @@ export function ReportsPage() {
                     )}
                   </table>
                 </div>
+                <div className="report-print-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        {reportData.columns.map(col => <th key={col}>{col}</th>)}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {reportData.rows.map((row, i) => (
+                        <tr key={i}>
+                          {reportData.columns.map(col => (
+                            <td key={col}>{row[col]}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                    {reportData.totals && (
+                      <tfoot>
+                        <tr>
+                          {reportData.columns.map(col => (
+                            <td key={col} style={{ fontWeight: 800 }}>{reportData.totals?.[col] ?? ''}</td>
+                          ))}
+                        </tr>
+                      </tfoot>
+                    )}
+                  </table>
+                </div>
+                </>
               )}
+              <ListPager page={reportPage} total={reportData.rows.length} onPage={setReportPage} />
             </div>
           )}
-        </div>
       </div>
     </div>
   )

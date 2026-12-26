@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { formatDateTime, formatTZS } from '../../lib/utils'
 import { ArrowRightLeft, ChevronDown, ChevronUp, PiggyBank, Plus, Printer, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { ListPager, pageRows } from '../../components/ListPager'
 
 type WalletKind = 'DEPOSIT' | 'ORDER' | 'FROM_SAVINGS' | 'DEBT_PAYMENT'
 type SavingsKind = 'SAVE' | 'TO_WALLET' | 'WITHDRAW'
@@ -105,13 +106,21 @@ export function WalletPage() {
     const open = panelsStartOpen()
     return { savings: open, movements: open, orders: open }
   })
+  const [savingsPage, setSavingsPage] = useState(0)
+  const [walletPage, setWalletPage] = useState(0)
+  const [orderPage, setOrderPage] = useState(0)
 
   function togglePanel(key: 'savings' | 'movements' | 'orders') {
     setPanels(current => ({ ...current, [key]: !current[key] }))
   }
 
   useEffect(() => {
-    if (activeBusiness && activeBranch) void load()
+    if (activeBusiness && activeBranch) {
+      setSavingsPage(0)
+      setWalletPage(0)
+      setOrderPage(0)
+      void load()
+    }
   }, [activeBusiness?.id, activeBranch?.id])
 
   async function load() {
@@ -121,9 +130,9 @@ export function WalletPage() {
       supabase.rpc('fn_branch_cash_sales', { p_branch_id: activeBranch.id }),
       supabase.rpc('fn_wallet_balance', { p_branch_id: activeBranch.id }),
       supabase.rpc('fn_savings_balance', { p_branch_id: activeBranch.id }),
-      supabase.from('wallet_entries').select('id, kind, amount, description, created_at').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(80),
-      supabase.from('savings_entries').select('id, kind, amount, description, created_at').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(80),
-      supabase.from('wallet_orders').select('id, order_number, total, created_at, items:wallet_order_items(id, product_name, quantity, unit_price, line_total)').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(40),
+      supabase.from('wallet_entries').select('id, kind, amount, description, created_at').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
+      supabase.from('savings_entries').select('id, kind, amount, description, created_at').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
+      supabase.from('wallet_orders').select('id, order_number, total, created_at, items:wallet_order_items(id, product_name, quantity, unit_price, line_total)').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
     ])
     if (cash.error || wallet.error || savings.error) {
       toast.error('Imeshindwa kupakia pochi')
@@ -304,7 +313,7 @@ export function WalletPage() {
                   <tbody>
                     {savingsEntries.length === 0 ? (
                       <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna pesa zilizohifadhiwa</h3></div></td></tr>
-                    ) : savingsEntries.map(row => (
+                    ) : pageRows(savingsEntries, savingsPage).map(row => (
                       <tr key={row.id}>
                         <td>{formatDateTime(row.created_at)}</td>
                         <td>{SAVINGS_LABEL[row.kind]}</td>
@@ -317,6 +326,7 @@ export function WalletPage() {
                   </tbody>
                 </table>
               </div>
+              <ListPager page={savingsPage} total={savingsEntries.length} onPage={setSavingsPage} />
             </div>
           )}
         </section>
@@ -338,7 +348,7 @@ export function WalletPage() {
                     <tbody>
                       {walletEntries.length === 0 ? (
                         <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna muamala wa wallet bado</h3></div></td></tr>
-                      ) : walletEntries.map(row => (
+                      ) : pageRows(walletEntries, walletPage).map(row => (
                         <tr key={row.id}>
                           <td>{formatDateTime(row.created_at)}</td>
                           <td>{WALLET_LABEL[row.kind]}</td>
@@ -351,6 +361,7 @@ export function WalletPage() {
                     </tbody>
                   </table>
                 </div>
+                <ListPager page={walletPage} total={walletEntries.length} onPage={setWalletPage} />
               </div>
             )}
           </section>
@@ -370,7 +381,7 @@ export function WalletPage() {
                     <tbody>
                       {orders.length === 0 ? (
                         <tr><td colSpan={3}><div className="empty-state wallet-empty"><h3>Hakuna oda bado</h3></div></td></tr>
-                      ) : orders.map(order => (
+                      ) : pageRows(orders, orderPage).map(order => (
                         <tr key={order.id}>
                           <td>
                             <div style={{ fontWeight: 700 }}>{order.order_number}</div>
@@ -383,6 +394,7 @@ export function WalletPage() {
                     </tbody>
                   </table>
                 </div>
+                <ListPager page={orderPage} total={orders.length} onPage={setOrderPage} />
               </div>
             )}
           </section>

@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { formatDate, formatDateTime } from '../../lib/utils'
 import { BookMarked, Eye, EyeOff, Shield, Search, Trash2, X } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { ListPager, pageRows } from '../../components/ListPager'
 
 const ACTION_COLORS: Record<string, string> = {
   SALE_CREATED: '#0A5C45',
@@ -40,6 +41,7 @@ export function AuditPage() {
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [page, setPage] = useState(0)
 
   const [notesOpen, setNotesOpen] = useState(false)
   const [notes, setNotes] = useState<OwnerNote[]>([])
@@ -190,15 +192,15 @@ export function AuditPage() {
         <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: 400 }}>
           <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
           <input className="form-control" placeholder="Tafuta kitendo, mtumiaji..." style={{ paddingLeft: 34 }}
-            value={search} onChange={e => setSearch(e.target.value)} />
+            value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} />
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
           Kuanzia
-          <input className="form-control" type="date" value={fromDate} onChange={event => setFromDate(event.target.value)} aria-label="Tarehe ya kuanzia" style={{ width: 160 }} />
+          <input className="form-control" type="date" value={fromDate} onChange={event => { setFromDate(event.target.value); setPage(0) }} aria-label="Tarehe ya kuanzia" style={{ width: 160 }} />
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
           Mpaka
-          <input className="form-control" type="date" value={toDate} onChange={event => setToDate(event.target.value)} aria-label="Tarehe ya mwisho" style={{ width: 160 }} />
+          <input className="form-control" type="date" value={toDate} onChange={event => { setToDate(event.target.value); setPage(0) }} aria-label="Tarehe ya mwisho" style={{ width: 160 }} />
         </label>
         {(fromDate || toDate) && (
           <button className="btn btn-ghost" type="button" onClick={() => { setFromDate(''); setToDate('') }}>Ondoa kichujio</button>
@@ -238,7 +240,7 @@ export function AuditPage() {
                   </div>
                 </td>
               </tr>
-            ) : filtered.map(l => (
+            ) : pageRows(filtered, page).map(l => (
               <tr key={l.id}>
                 <td style={{ fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>{formatDateTime(l.created_at)}</td>
                 <td>
@@ -258,6 +260,7 @@ export function AuditPage() {
           </tbody>
         </table>
       </div>
+      {!loading && <ListPager page={page} total={filtered.length} onPage={setPage} />}
 
       {notesOpen && (
         <div className="modal-overlay" onClick={() => setNotesOpen(false)}>

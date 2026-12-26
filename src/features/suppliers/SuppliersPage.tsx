@@ -6,6 +6,7 @@ import { Plus, Edit2, Truck, X, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import type { Supplier } from '../../lib/types'
+import { ListPager, pageRows } from '../../components/ListPager'
 
 interface SupplierForm {
   name: string
@@ -20,11 +21,15 @@ export function SuppliersPage() {
   const [search, setSearch] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
   const [editSupplier, setEditSupplier] = useState<Supplier | null>(null)
+  const [page, setPage] = useState(0)
 
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<SupplierForm>()
 
   useEffect(() => {
-    if (activeBusiness && activeBranch) loadSuppliers()
+    if (activeBusiness && activeBranch) {
+      setPage(0)
+      loadSuppliers()
+    }
   }, [activeBusiness?.id, activeBranch?.id])
 
   async function loadSuppliers() {
@@ -95,7 +100,7 @@ export function SuppliersPage() {
 
       <div style={{ position: 'relative', maxWidth: 400, marginBottom: 20 }}>
         <input className="form-control" placeholder="Tafuta muuzaji..."
-          value={search} onChange={e => setSearch(e.target.value)} />
+          value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} />
       </div>
 
       <div className="table-wrapper">
@@ -122,7 +127,7 @@ export function SuppliersPage() {
                   </div>
                 </td>
               </tr>
-            ) : filtered.map(s => (
+            ) : pageRows(filtered, page).map(s => (
               <tr key={s.id}>
                 <td><div style={{ fontWeight: 600 }}>{s.name}</div></td>
                 <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem' }}>{s.phone ?? '—'}</td>
@@ -144,6 +149,7 @@ export function SuppliersPage() {
           </tbody>
         </table>
       </div>
+      {!loading && <ListPager page={page} total={filtered.length} onPage={setPage} />}
 
       {modalOpen && (
         <div className="modal-overlay">

@@ -2162,6 +2162,77 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   font-size: 0.78rem;
 }
 
+.report-dates {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.report-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.report-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 58px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.report-pick.is-active {
+  border-color: var(--report-tone, var(--color-brand));
+  background: color-mix(in srgb, var(--report-tone, var(--color-brand)) 10%, white);
+  color: var(--report-tone, var(--color-brand));
+}
+
+.report-pick-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--report-tone, var(--color-brand)) 14%, white);
+}
+
+.report-output { min-width: 0; }
+.report-print-table { display: none; }
+
+@media print {
+  .report-screen-table,
+  .report-output .sales-pager { display: none !important; }
+  .report-print-table { display: block !important; }
+}
+
+@media (max-width: 900px) {
+  .expenses-layout { grid-template-columns: 1fr !important; }
+}
+
+@media (max-width: 640px) {
+  .report-dates,
+  .report-dates .form-group,
+  .report-dates .form-control { width: 100%; }
+  .report-picker { grid-template-columns: 1fr; }
+  .report-pick { min-height: 52px; }
+}
+
 .month-picker {
   display: flex;
   align-items: center;

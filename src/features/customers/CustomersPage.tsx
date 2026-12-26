@@ -6,6 +6,7 @@ import { Plus, Search, Edit2, Users, X, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import type { Customer, Receipt } from '../../lib/types'
+import { ListPager, pageRows } from '../../components/ListPager'
 
 interface CustomerForm {
   name: string
@@ -25,11 +26,15 @@ export function CustomersPage() {
   const [payCustomer, setPayCustomer] = useState<Customer | null>(null)
   const [payAmount, setPayAmount] = useState('')
   const [paying, setPaying] = useState(false)
+  const [page, setPage] = useState(0)
 
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<CustomerForm>()
 
   useEffect(() => {
-    if (activeBusiness && activeBranch) loadCustomers()
+    if (activeBusiness && activeBranch) {
+      setPage(0)
+      loadCustomers()
+    }
   }, [activeBusiness?.id, activeBranch?.id])
 
   async function loadCustomers() {
@@ -156,7 +161,7 @@ export function CustomersPage() {
       <div style={{ position: 'relative', maxWidth: 400, marginBottom: 20 }}>
         <Search size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
         <input className="form-control" placeholder="Tafuta jina au namba ya simu..." style={{ paddingLeft: 34 }}
-          value={search} onChange={e => setSearch(e.target.value)} />
+          value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} />
       </div>
 
       <div className="table-wrapper">
@@ -185,7 +190,7 @@ export function CustomersPage() {
                   </div>
                 </td>
               </tr>
-            ) : filtered.map(c => (
+            ) : pageRows(filtered, page).map(c => (
               <tr key={c.id} style={{ cursor: 'pointer' }} onClick={() => openDetail(c)}>
                 <td>
                   <div style={{ fontWeight: 600 }}>{c.name}</div>
@@ -224,6 +229,7 @@ export function CustomersPage() {
           </tbody>
         </table>
       </div>
+      {!loading && <ListPager page={page} total={filtered.length} onPage={setPage} />}
 
       {/* Add/Edit Modal */}
       {modalOpen && (

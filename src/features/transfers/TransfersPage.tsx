@@ -7,6 +7,7 @@ import { useForm, useFieldArray } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import { Link } from 'react-router-dom'
 import type { Product } from '../../lib/types'
+import { ListPager, pageRows } from '../../components/ListPager'
 
 interface TransferForm {
   from_branch_id: string
@@ -80,6 +81,7 @@ export function TransfersPage() {
   const [products, setProducts] = useState<StockedProduct[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [filter, setFilter] = useState('ALL')
+  const [page, setPage] = useState(0)
 
   const { register, handleSubmit, control, reset, watch, setValue, formState: { errors } } = useForm<TransferForm>({
     defaultValues: { items: [{ product_id: '', quantity_sent: 1 }] }
@@ -246,7 +248,7 @@ export function TransfersPage() {
       {/* Status filter */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
         {STATUS_OPTS.map(s => (
-          <button key={s} onClick={() => setFilter(s)}
+          <button key={s} onClick={() => { setFilter(s); setPage(0) }}
             className={`btn btn-sm ${filter === s ? 'btn-primary' : 'btn-secondary'}`}>
             {s === 'ALL' ? 'Zote' : TRANSFER_STATUS_LABELS[s]}
           </button>
@@ -275,7 +277,7 @@ export function TransfersPage() {
                   <h3>Hakuna uhamisho</h3>
                 </div>
               </td></tr>
-            ) : filtered.map((t: any) => (
+            ) : pageRows(filtered, page).map((t: any) => (
               <tr key={t.id}>
                 <td style={{ fontWeight: 600 }}>{t.from_branch?.name}</td>
                 <td style={{ fontWeight: 600 }}>{t.to_branch?.name}</td>
@@ -290,6 +292,7 @@ export function TransfersPage() {
           </tbody>
         </table>
       </div>
+      {!loading && <ListPager page={page} total={filtered.length} onPage={setPage} />}
 
       {/* Create modal */}
       {modalOpen && (

@@ -6,6 +6,7 @@ import { Plus, Smartphone, RefreshCw, X, TrendingUp, TrendingDown } from 'lucide
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import type { MpesaTransaction, TillReconciliation } from '../../lib/types'
+import { ListPager, pageRows } from '../../components/ListPager'
 
 interface TxnForm {
   direction: 'DEPOSIT' | 'WITHDRAWAL'
@@ -31,6 +32,8 @@ export function MpesaPage() {
   const [txnModal, setTxnModal] = useState(false)
   const [reconcileModal, setReconcileModal] = useState(false)
   const [activeTab, setActiveTab] = useState<'txns' | 'reconcile'>('txns')
+  const [txnPage, setTxnPage] = useState(0)
+  const [recPage, setRecPage] = useState(0)
 
   const txnForm = useForm<TxnForm>({ defaultValues: { direction: 'DEPOSIT', amount: 0 } })
   const recForm = useForm<ReconcileForm>({ defaultValues: { cash_amount: 0, float_amount: 0, vouchers_amount: 0, other_amount: 0, commission: 0 } })
@@ -38,7 +41,11 @@ export function MpesaPage() {
   const today = new Date().toISOString().split('T')[0]
 
   useEffect(() => {
-    if (activeBusiness && activeBranch) loadData()
+    if (activeBusiness && activeBranch) {
+      setTxnPage(0)
+      setRecPage(0)
+      loadData()
+    }
   }, [activeBusiness?.id, activeBranch?.id])
 
   async function loadData() {
@@ -48,12 +55,12 @@ export function MpesaPage() {
         .select('*')
         .eq('branch_id', activeBranch!.id)
         .order('created_at', { ascending: false })
-        .limit(50),
+        .limit(500),
       supabase.from('till_reconciliations')
         .select('*')
         .eq('branch_id', activeBranch!.id)
         .order('business_date', { ascending: false })
-        .limit(30),
+        .limit(500),
     ])
     setTransactions(txns.data ?? [])
     setReconciliations(recs.data ?? [])
@@ -188,7 +195,7 @@ export function MpesaPage() {
                     </div>
                   </td>
                 </tr>
-              ) : transactions.map(t => (
+              ) : pageRows(transactions, txnPage).map(t => (
                 <tr key={t.id}>
                   <td style={{ fontSize: '0.8125rem' }}>{formatDateTime(t.created_at)}</td>
                   <td>
@@ -207,6 +214,7 @@ export function MpesaPage() {
           </table>
         </div>
       )}
+      {activeTab === 'txns' && !loading && <ListPager page={txnPage} total={transactions.length} onPage={setTxnPage} />}
 
       {activeTab === 'reconcile' && (
         <div className="table-wrapper">
@@ -237,7 +245,7 @@ export function MpesaPage() {
                     </div>
                   </td>
                 </tr>
-              ) : reconciliations.map(r => {
+              ) : pageRows(reconciliations, recPage).map(r => {
                 const rowTotal = Number(r.cash_amount) + Number(r.float_amount) + Number(r.vouchers_amount) + Number(r.other_amount) + Number(r.commission)
                 return (
                 <tr key={r.id}>
@@ -255,6 +263,7 @@ export function MpesaPage() {
           </table>
         </div>
       )}
+      {activeTab === 'reconcile' && !loading && <ListPager page={recPage} total={reconciliations.length} onPage={setRecPage} />}
 
       {/* Add Transaction Modal */}
       {txnModal && (

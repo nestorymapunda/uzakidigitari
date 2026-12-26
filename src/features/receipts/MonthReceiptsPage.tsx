@@ -4,6 +4,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatDateTime, formatTZS } from '../../lib/utils'
 import { ExternalLink, Percent, Receipt } from 'lucide-react'
+import { ListPager, pageRows } from '../../components/ListPager'
 
 type Kind = 'deni' | 'punguzo'
 
@@ -30,12 +31,16 @@ export function MonthReceiptsPage({ kind }: { kind: Kind }) {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(0)
 
   const isDeni = kind === 'deni'
   const title = isDeni ? 'Risiti za deni' : 'Risiti za punguzo'
 
   useEffect(() => {
-    if (activeBusiness) void load()
+    if (activeBusiness) {
+      setPage(0)
+      void load()
+    }
   }, [activeBusiness?.id, activeBranch?.id, month, kind])
 
   async function load() {
@@ -123,7 +128,7 @@ export function MonthReceiptsPage({ kind }: { kind: Kind }) {
                   </div>
                 </td>
               </tr>
-            ) : rows.map(row => (
+            ) : pageRows(rows, page).map(row => (
               <tr key={row.id}>
                 <td style={{ fontSize: '0.8125rem' }}>{formatDateTime(row.created_at)}</td>
                 <td style={{ fontFamily: 'monospace', fontWeight: 700 }}>{row.receipt_number}</td>
@@ -145,6 +150,7 @@ export function MonthReceiptsPage({ kind }: { kind: Kind }) {
           </tbody>
         </table>
       </div>
+      {!loading && <ListPager page={page} total={rows.length} onPage={setPage} />}
     </div>
   )
 }
