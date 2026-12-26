@@ -5,7 +5,7 @@ import { formatDateTime, formatTZS } from '../../lib/utils'
 import { ArrowRightLeft, PiggyBank, Plus, Printer, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
-type WalletKind = 'DEPOSIT' | 'ORDER' | 'FROM_SAVINGS'
+type WalletKind = 'DEPOSIT' | 'ORDER' | 'FROM_SAVINGS' | 'DEBT_PAYMENT'
 type SavingsKind = 'SAVE' | 'TO_WALLET' | 'WITHDRAW'
 type Modal = 'deposit' | 'order' | 'save' | 'transfer' | 'withdraw' | null
 
@@ -51,6 +51,7 @@ const WALLET_LABEL: Record<WalletKind, string> = {
   DEPOSIT: 'Deposit into wallet',
   ORDER: 'Oda',
   FROM_SAVINGS: 'Kutoka pesa zilizohifadhiwa',
+  DEBT_PAYMENT: 'Lipa deni',
 }
 
 const SAVINGS_LABEL: Record<SavingsKind, string> = {
@@ -79,6 +80,8 @@ export function WalletPage() {
   const [saving, setSaving] = useState(false)
   const [printOrder, setPrintOrder] = useState<WalletOrder | null>(null)
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
+  const [catalog, setCatalog] = useState<{ id: string; name: string; sale_price: number }[]>([])
+  const [openSearch, setOpenSearch] = useState<number | null>(null)
 
   useEffect(() => {
     if (activeBusiness && activeBranch) void load()
@@ -104,6 +107,15 @@ export function WalletPage() {
     setWalletEntries((entries.data ?? []) as WalletEntry[])
     setSavingsEntries((saved.data ?? []) as SavingsEntry[])
     setOrders((orderRows.data ?? []) as WalletOrder[])
+    const { data: stock } = await supabase
+      .from('inventory')
+      .select('products(id, name, sale_price, is_active)')
+      .eq('branch_id', activeBranch.id)
+    const products = (stock ?? []).flatMap((row: any) => {
+      const product = Array.isArray(row.products) ? row.products[0] : row.products
+      return product && product.is_active !== false ? [{ id: product.id, name: product.name, sale_price: Number(product.sale_price) }] : []
+    }).sort((a, b) => a.name.localeCompare(b.name))
+    setCatalog(products)
     setLoading(false)
   }
 
@@ -208,7 +220,7 @@ export function WalletPage() {
         <div className="page-header">
           <div>
             <h1 className="page-title">Wallet</h1>
-            <p className="page-subtitle">Pesa za mauzo ya taslimu za {activeBranch?.name ?? 'tawi'}. Kuweka pesa hapa hakubadilishi faida ya mauzo.</p>
+            <p className="page-subtitle">Pesa za bidhaa zilizouzwa kwenye Mauzo za {activeBranch?.name ?? 'tawi'}. Deni linaingia wallet baada ya Lipa deni. Kuweka pesa hapa hakubadilishi faida ya mauzo.</p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-primary" type="button" onClick={() => open('deposit')}><Plus size={16} /> Deposit into wallet</button>
@@ -222,13 +234,13 @@ export function WalletPage() {
             <div className="kpi-icon" style={{ background: '#0A5C45' }}><Wallet size={20} /></div>
             <div className="kpi-label">Salio la wallet</div>
             <div className="kpi-value">{loading ? '—' : formatTZS(walletBalance)}</div>
-            <div className="kpi-change text-muted">Mauzo ya taslimu, deposit, na oda</div>
+            <div className="kpi-change text-muted">Mauzo yaliyohifadhiwa, deposit, na oda</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#0F766E' }}><ShoppingBag size={20} /></div>
-            <div className="kpi-label">Pesa za mauzo (taslimu)</div>
+            <div className="kpi-label">Pesa za mauzo</div>
             <div className="kpi-value">{loading ? '—' : formatTZS(cashSales)}</div>
-            <div className="kpi-change text-muted">Zilizokusanywa kutoka bidhaa zilizouzwa</div>
+            <div className="kpi-change text-muted">Mauzo yaliyolipwa. Deni linaingia baada ya Lipa deni</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#1D4E89' }}><PiggyBank size={20} /></div>
@@ -349,14 +361,46 @@ export function WalletPage() {
             {modal === 'order' ? (
               <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <p className="text-sm text-muted">Salio la wallet: <strong>{formatTZS(walletBalance)}</strong>. Oda haibadilishi faida ya mauzo.</p>
-                {lines.map((line, index) => (
-                  <div key={index} style={{ display: 'grid', gridTemplateColumns: '1.4fr 0.6fr 0.8fr auto', gap: 8 }}>
-                    <input className="form-control" placeholder="Bidhaa" value={line.product_name} onChange={event => setLines(rows => rows.map((row, i) => i === index ? { ...row, product_name: event.target.value } : row))} />
-                    <input className="form-control" type="number" min={0} step="any" placeholder="Idadi" value={line.quantity} onChange={event => setLines(rows => rows.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))} />
-                    <input className="form-control" type="number" min={0} step="any" placeholder="Bei" value={line.unit_price} onChange={event => setLines(rows => rows.map((row, i) => i === index ? { ...row, unit_price: event.target.value } : row))} />
-                    <button className="btn btn-ghost btn-icon" type="button" onClick={() => setLines(rows => rows.length === 1 ? rows : rows.filter((_, i) => i !== index))}><Trash2 size={15} /></button>
-                  </div>
-                ))}
+                {lines.map((line, index) => {
+                  const query = line.product_name.trim().toLowerCase()
+                  const matches = catalog.filter(product => product.name.toLowerCase().includes(query)).slice(0, 8)
+                  return (
+                    <div key={index} className="wallet-order-line">
+                      <div className="wallet-order-search">
+                        <input
+                          className="form-control"
+                          placeholder="Tafuta au andika bidhaa"
+                          value={line.product_name}
+                          onFocus={() => setOpenSearch(index)}
+                          onChange={event => {
+                            setOpenSearch(index)
+                            setLines(rows => rows.map((row, i) => i === index ? { ...row, product_name: event.target.value } : row))
+                          }}
+                        />
+                        {openSearch === index && matches.length > 0 && (
+                          <div className="wallet-order-matches">
+                            {matches.map(product => (
+                              <button
+                                key={product.id}
+                                type="button"
+                                onClick={() => {
+                                  setLines(rows => rows.map((row, i) => i === index ? { ...row, product_name: product.name, unit_price: String(product.sale_price) } : row))
+                                  setOpenSearch(null)
+                                }}
+                              >
+                                <span>{product.name}</span>
+                                <strong>{formatTZS(product.sale_price)}</strong>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <input className="form-control" type="number" min={0} step="any" placeholder="Idadi" value={line.quantity} onChange={event => setLines(rows => rows.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))} />
+                      <input className="form-control" type="number" min={0} step="any" placeholder="Bei" value={line.unit_price} onChange={event => setLines(rows => rows.map((row, i) => i === index ? { ...row, unit_price: event.target.value } : row))} />
+                      <button className="btn btn-ghost btn-icon" type="button" onClick={() => setLines(rows => rows.length === 1 ? rows : rows.filter((_, i) => i !== index))}><Trash2 size={15} /></button>
+                    </div>
+                  )
+                })}
                 <button className="btn btn-secondary btn-sm" type="button" onClick={() => setLines(rows => [...rows, emptyLine()])}><Plus size={14} /> Ongeza bidhaa</button>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
                   <span>Jumla ya oda</span>

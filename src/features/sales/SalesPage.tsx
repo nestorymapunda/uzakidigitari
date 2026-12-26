@@ -29,6 +29,12 @@ export function SalesPage() {
   const [loading, setLoading] = useState(true)
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
+  const [page, setPage] = useState(0)
+  const pageSize = 10
+
+  useEffect(() => {
+    setPage(0)
+  }, [activeBusiness?.id, activeBranch?.id, fromDate, toDate])
 
   useEffect(() => {
     if (activeBusiness) loadSales()
@@ -70,6 +76,8 @@ export function SalesPage() {
 
   const total = rows.reduce((sum, row) => sum + Number(row.line_total || 0), 0)
   const filtered = Boolean(fromDate || toDate)
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
+  const visible = rows.slice(page * pageSize, page * pageSize + pageSize)
 
   return (
     <div>
@@ -128,7 +136,7 @@ export function SalesPage() {
                   </div>
                 </td>
               </tr>
-            ) : rows.map(row => (
+            ) : visible.map(row => (
               <tr key={row.id}>
                 <td style={{ fontSize: '0.8125rem' }}>{formatDateTime(row.created_at)}</td>
                 <td style={{ fontWeight: 650 }}>{row.product_name}</td>
@@ -144,6 +152,18 @@ export function SalesPage() {
           </tbody>
         </table>
       </div>
+
+      {!loading && rows.length > 0 && (
+        <div className="sales-pager">
+          <button type="button" className="btn btn-secondary" disabled={page === 0} onClick={() => setPage(current => Math.max(0, current - 1))}>
+            Rudi
+          </button>
+          <span>Ukurasa {page + 1} kati ya {pageCount} · mistari {rows.length}</span>
+          <button type="button" className="btn btn-secondary" disabled={page + 1 >= pageCount} onClick={() => setPage(current => current + 1)}>
+            Ifuatayo
+          </button>
+        </div>
+      )}
     </div>
   )
 }

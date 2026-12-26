@@ -2144,3 +2144,115 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 @media (max-width: 720px) {
   .sales-total { margin-left: 0; width: 100%; }
 }
+
+.sales-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.month-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  font-weight: 700;
+}
+
+.receipt-month-card {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, 1fr);
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 16px;
+  margin-bottom: 18px;
+  color: #fff;
+}
+
+.receipt-month-card.is-deni {
+  background: linear-gradient(135deg, #9A3412 0%, #C2410C 55%, #EA580C 100%);
+}
+
+.receipt-month-card.is-discount {
+  background: linear-gradient(135deg, #0F766E 0%, #0E7490 55%, #0369A1 100%);
+}
+
+.receipt-month-kicker {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.82;
+  font-weight: 700;
+}
+
+.receipt-month-value {
+  font-family: var(--font-heading);
+  font-size: 1.7rem;
+  font-weight: 800;
+  margin-top: 4px;
+}
+
+.receipt-month-side {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: 750;
+  margin-top: 6px;
+}
+
+@media (max-width: 800px) {
+  .receipt-month-card { grid-template-columns: 1fr 1fr; }
+}
+
+.pos-new-customer {
+  display: grid;
+  grid-template-columns: 1.3fr 0.9fr auto;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.wallet-order-line {
+  display: grid;
+  grid-template-columns: 1.5fr 0.6fr 0.8fr auto;
+  gap: 8px;
+  align-items: start;
+}
+
+.wallet-order-search { position: relative; }
+
+.wallet-order-matches {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(12, 18, 34, 0.12);
+  overflow: hidden;
+}
+
+.wallet-order-matches button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 0;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wallet-order-matches button:hover { background: #F3F7F5; }
+
+@media (max-width: 640px) {
+  .pos-new-customer,
+  .wallet-order-line { grid-template-columns: 1fr; }
+  .sales-pager { flex-wrap: wrap; }
+}

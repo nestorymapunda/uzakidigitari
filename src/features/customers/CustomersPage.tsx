@@ -13,7 +13,7 @@ interface CustomerForm {
 }
 
 export function CustomersPage() {
-  const { activeBusiness } = useAuth()
+  const { activeBusiness, activeBranch } = useAuth()
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -22,6 +22,9 @@ export function CustomersPage() {
   const [detailCustomer, setDetailCustomer] = useState<Customer | null>(null)
   const [history, setHistory] = useState<Receipt[]>([])
   const [histLoading, setHistLoading] = useState(false)
+  const [payCustomer, setPayCustomer] = useState<Customer | null>(null)
+  const [payAmount, setPayAmount] = useState('')
+  const [paying, setPaying] = useState(false)
 
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<CustomerForm>()
 
@@ -95,11 +98,38 @@ export function CustomersPage() {
     }
   }
 
-  async function clearDebt(c: Customer) {
-    if (!confirm(`Futa deni lote la ${c.name} (${formatTZS(c.outstanding_debt)})?`)) return
-    const { error } = await supabase.from('customers').update({ outstanding_debt: 0 }).eq('id', c.id)
-    if (error) toast.error('Hitilafu imetokea')
-    else { toast.success('Deni limefutwa'); loadCustomers(); if (detailCustomer?.id === c.id) setDetailCustomer(prev => prev ? { ...prev, outstanding_debt: 0 } : null) }
+  function openPay(c: Customer) {
+    setPayCustomer(c)
+    setPayAmount(String(c.outstanding_debt))
+  }
+
+  async function payDebt() {
+    if (!payCustomer || !activeBranch) {
+      toast.error('Chagua tawi kabla ya kupokea malipo')
+      return
+    }
+    const amount = Number(payAmount)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error('Weka kiasi sahihi')
+      return
+    }
+    setPaying(true)
+    const { data, error } = await supabase.rpc('fn_pay_customer_debt', {
+      p_customer_id: payCustomer.id,
+      p_branch_id: activeBranch.id,
+      p_amount: amount,
+      p_description: `Malipo ya deni: ${payCustomer.name}`,
+    })
+    setPaying(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    const remaining = Number(data ?? 0)
+    toast.success(remaining > 0 ? `Malipo yameingia kwenye wallet. Deni lililobaki: ${formatTZS(remaining)}` : 'Deni limelipwa na pesa zimeingia kwenye wallet')
+    setPayCustomer(null)
+    loadCustomers()
+    if (detailCustomer?.id === payCustomer.id) setDetailCustomer(prev => prev ? { ...prev, outstanding_debt: remaining } : null)
   }
 
   const filtered = customers.filter(c =>
@@ -179,9 +209,9 @@ export function CustomersPage() {
                       <Edit2 size={14} />
                     </button>
                     {Number(c.outstanding_debt) > 0 && (
-                      <button className="btn btn-ghost btn-sm" onClick={() => clearDebt(c)}
+                      <button className="btn btn-ghost btn-sm" onClick={() => openPay(c)}
                         style={{ fontSize: '0.75rem', color: 'var(--color-success)' }}>
-                        Lipa Deni
+                        Lipa deni
                       </button>
                     )}
                   </div>
@@ -224,6 +254,32 @@ export function CustomersPage() {
         </div>
       )}
 
+      {payCustomer && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setPayCustomer(null)}>
+          <div className="modal" style={{ maxWidth: 400 }}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: '1.05rem' }}>Lipa deni</h2>
+              <button className="btn btn-ghost btn-icon" onClick={() => setPayCustomer(null)}><X size={18} /></button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p className="text-sm text-muted" style={{ margin: 0 }}>
+                {payCustomer.name} · deni {formatTZS(payCustomer.outstanding_debt)}. Pesa hizi zitaingia kwenye wallet ya {activeBranch?.name ?? 'tawi'}.
+              </p>
+              <div className="form-group">
+                <label className="form-label">Kiasi kinacholipwa (TZS)</label>
+                <input className="form-control" type="number" min={0} step="any" value={payAmount} onChange={e => setPayAmount(e.target.value)} />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" type="button" onClick={() => setPayCustomer(null)}>Ghairi</button>
+              <button className="btn btn-primary" type="button" disabled={paying} onClick={() => void payDebt()}>
+                {paying ? 'Inahifadhi...' : 'Lipa deni'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Customer Detail Drawer */}
       {detailCustomer && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setDetailCustomer(null)}>
@@ -244,7 +300,7 @@ export function CustomersPage() {
                   </div>
                   {Number(detailCustomer.outstanding_debt) > 0 && (
                     <button className="btn btn-primary btn-sm" style={{ marginTop: 8, fontSize: '0.75rem' }}
-                      onClick={() => clearDebt(detailCustomer)}>Lipia</button>
+                      onClick={() => openPay(detailCustomer)}>Lipa deni</button>
                   )}
                 </div>
                 <div style={{ flex: 1, background: 'var(--color-bg)', borderRadius: 'var(--radius-md)', padding: 14, textAlign: 'center' }}>

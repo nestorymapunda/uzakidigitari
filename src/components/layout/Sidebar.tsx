@@ -2,7 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Package, Boxes, ArrowLeftRight, ShoppingCart,
   FileText, Smartphone, Users, Truck, Receipt, BarChart3,
-  Bell, Settings, GitBranch, ClipboardList, LogOut, ChevronDown, MessageCircle, Wallet
+  Bell, Settings, GitBranch, ClipboardList, LogOut, ChevronDown, MessageCircle, Wallet, Percent, HandCoins
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { BrandMark } from '../BrandMark'
@@ -21,6 +21,8 @@ const NAV_ITEMS = [
   { section: 'Fedha' },
   { label: 'Wallet', path: '/wallet', icon: Wallet, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER'] },
   { label: 'Risiti', path: '/risiti', icon: Receipt, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER'] },
+  { label: 'Risiti za deni', path: '/risiti-za-deni', icon: HandCoins, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER'] },
+  { label: 'Risiti za punguzo', path: '/risiti-za-punguzo', icon: Percent, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER'] },
   { label: 'M-Pesa', path: '/mpesa', icon: Smartphone, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','MPESA_AGENT'] },
   { label: 'Matumizi', path: '/matumizi', icon: FileText, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT'] },
   { section: 'CRM' },

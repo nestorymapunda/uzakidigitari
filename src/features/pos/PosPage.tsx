@@ -37,6 +37,9 @@ export function PosPage() {
   const [search, setSearch] = useState('')
   const [cart, setCart] = useState<Cart>(emptyCart())
   const [customers, setCustomers] = useState<Customer[]>([])
+  const [newCustomerName, setNewCustomerName] = useState('')
+  const [newCustomerPhone, setNewCustomerPhone] = useState('')
+  const [addingCustomer, setAddingCustomer] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [saleProduct, setSaleProduct] = useState<ProductWithStock | null>(null)
   const [saleQty, setSaleQty] = useState(1)
@@ -78,6 +81,30 @@ export function PosPage() {
       .order('name')
     setCustomers((custs as any) ?? [])
     setLoading(false)
+  }
+
+  async function addCustomer() {
+    const name = newCustomerName.trim()
+    if (!name || !activeBusiness) {
+      toast.error('Andika jina la mteja')
+      return
+    }
+    setAddingCustomer(true)
+    const { data, error } = await supabase
+      .from('customers')
+      .insert({ business_id: activeBusiness.id, name, phone: newCustomerPhone.trim() || null })
+      .select('*')
+      .single()
+    setAddingCustomer(false)
+    if (error || !data) {
+      toast.error(error?.message ?? 'Imeshindwa kumwongeza mteja')
+      return
+    }
+    setCustomers(prev => [...prev, data as Customer].sort((a, b) => a.name.localeCompare(b.name)))
+    setCart(prev => ({ ...prev, customer_id: data.id }))
+    setNewCustomerName('')
+    setNewCustomerPhone('')
+    toast.success('Mteja ameongezwa')
   }
 
   function openSale(product: ProductWithStock) {
@@ -382,6 +409,13 @@ export function PosPage() {
                       </option>
                     ))}
                   </select>
+                  <div className="pos-new-customer">
+                    <input className="form-control" placeholder="Jina la mteja mpya" value={newCustomerName} onChange={e => setNewCustomerName(e.target.value)} />
+                    <input className="form-control" placeholder="Simu" value={newCustomerPhone} onChange={e => setNewCustomerPhone(e.target.value)} />
+                    <button className="btn btn-secondary" type="button" disabled={addingCustomer} onClick={() => void addCustomer()}>
+                      {addingCustomer ? 'Inaongeza...' : 'Ongeza mteja'}
+                    </button>
+                  </div>
                 </div>
               )}
 

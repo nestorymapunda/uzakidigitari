@@ -20,6 +20,7 @@ import { TransfersPage } from './features/transfers/TransfersPage'
 import { TransferDetailPage } from './features/transfers/TransferDetailPage'
 import { PosPage } from './features/pos/PosPage'
 import { ReceiptsPage } from './features/receipts/ReceiptsPage'
+import { MonthReceiptsPage } from './features/receipts/MonthReceiptsPage'
 import { ReceiptDetailPage } from './features/receipts/ReceiptDetailPage'
 import { VerifyReceiptPage } from './features/receipts/VerifyReceiptPage'
 import { MpesaPage } from './features/mpesa/MpesaPage'
@@ -74,6 +75,8 @@ export default function App() {
               <Route path="/pos" element={<PosPage />} />
               <Route path="/wallet" element={<WalletPage />} />
               <Route path="/risiti" element={<ReceiptsPage />} />
+              <Route path="/risiti-za-deni" element={<MonthReceiptsPage kind="deni" />} />
+              <Route path="/risiti-za-punguzo" element={<MonthReceiptsPage kind="punguzo" />} />
               <Route path="/risiti/:id" element={<ReceiptDetailPage />} />
               <Route path="/mpesa" element={<MpesaPage />} />
               <Route path="/wateja" element={<CustomersPage />} />
