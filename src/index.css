@@ -2322,11 +2322,45 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   .wallet-split .wallet-panel { margin-bottom: 16px; }
 }
 
+.wallet-page-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wallet-kpis { margin-bottom: 20px; }
+
+@media (max-width: 900px) {
+  .wallet-kpis { grid-template-columns: 1fr 1fr; }
+  .wallet-kpis .kpi-card:last-child { grid-column: 1 / -1; }
+}
+
 @media (max-width: 640px) {
-  .wallet-panel-head { align-items: flex-start; }
+  .wallet-panel-head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .wallet-panel-head > div { min-width: 0; flex: 1; }
   .wallet-panel-tools,
   .wallet-panel-tools label,
   .wallet-panel-tools .form-control,
   .wallet-panel-tools .btn { width: 100%; }
   .wallet-panel-tools .btn { justify-content: center; }
+  .wallet-page-actions { width: 100%; }
+  .wallet-page-actions .btn { flex: 1 1 100%; }
+  .wallet-kpis {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .wallet-kpis .kpi-card {
+    padding: 14px;
+    gap: 8px;
+  }
+  .wallet-kpis .kpi-card:last-child { grid-column: auto; }
+  .wallet-kpis .kpi-value { font-size: 1.25rem; }
+  .wallet-kpis .kpi-label { font-size: 0.72rem; }
+  .wallet-kpis .kpi-change { font-size: 0.72rem; line-height: 1.35; }
+  .wallet-panel-body { padding: 12px; }
+  .wallet-page .table-wrapper { margin: 0; }
+  .wallet-page table { min-width: 520px; }
 }

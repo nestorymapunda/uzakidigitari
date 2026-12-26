@@ -56,7 +56,7 @@ const WALLET_LABEL: Record<WalletKind, string> = {
 
 const SAVINGS_LABEL: Record<SavingsKind, string> = {
   SAVE: 'Save money',
-  TO_WALLET: 'Hamisha kwenye wallet',
+  TO_WALLET: 'Hamishia kwenye wallet',
   WITHDRAW: 'Toa pesa',
 }
 
@@ -168,7 +168,11 @@ export function WalletPage() {
     if (!activeBusiness || !activeBranch || !modal || modal === 'order') return
     const value = Number(amount)
     if (!Number.isFinite(value) || value <= 0) {
-      toast.error('Weka kiasi sahihi')
+      toast.error('Kiasi lazima kiwe zaidi ya sifuri')
+      return
+    }
+    if ((modal === 'transfer' || modal === 'withdraw') && value > savingsBalance) {
+      toast.error('Pesa zilizohifadhiwa hazitoshi. Hamisho limekataliwa.')
       return
     }
     if (!description.trim()) {
@@ -190,7 +194,7 @@ export function WalletPage() {
     const { error } = await call
     setSaving(false)
     if (error) {
-      toast.error(error.message)
+      toast.error(error.message.includes('hazitoshi') ? 'Pesa zilizohifadhiwa hazitoshi. Hamisho limekataliwa.' : error.message)
       return
     }
     toast.success(modal === 'deposit' ? 'Pesa zimeongezwa kwenye wallet' : modal === 'save' ? 'Pesa zimehifadhiwa' : modal === 'transfer' ? 'Pesa zimehamishwa kwenye wallet' : 'Pesa zimetolewa')
@@ -237,41 +241,41 @@ export function WalletPage() {
 
   const modalTitle = modal === 'deposit' ? 'Deposit into wallet'
     : modal === 'save' ? 'Save money'
-      : modal === 'transfer' ? 'Hamisha kwenye wallet'
+      : modal === 'transfer' ? 'Hamishia kwenye wallet'
         : modal === 'withdraw' ? 'Toa pesa'
-          : 'Oda mpya'
+          : 'Make order'
 
   return (
-    <div>
+    <div className="wallet-page">
       <div className="no-print">
         <div className="page-header">
           <div>
             <h1 className="page-title">Wallet</h1>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="wallet-page-actions">
             <button className="btn btn-primary" type="button" onClick={() => open('deposit')}><Plus size={16} /> Deposit into wallet</button>
-            <button className="btn btn-secondary" type="button" onClick={() => open('order')}><ShoppingBag size={16} /> Oda</button>
+            <button className="btn btn-secondary" type="button" onClick={() => open('order')}><ShoppingBag size={16} /> Make order</button>
             <button className="btn btn-secondary" type="button" onClick={() => open('save')}><PiggyBank size={16} /> Save money</button>
           </div>
         </div>
 
-        <div className="kpi-grid" style={{ marginBottom: 20 }}>
+        <div className="kpi-grid wallet-kpis">
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#0A5C45' }}><Wallet size={20} /></div>
             <div className="kpi-label">Salio la wallet</div>
-            <div className="kpi-value">{loading ? '—' : formatTZS(walletBalance)}</div>
+            <div className="kpi-value">{loading ? '—' : formatTZS(Math.max(0, walletBalance))}</div>
             <div className="kpi-change text-muted">Mauzo yaliyohifadhiwa, deposit, na oda</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#0F766E' }}><ShoppingBag size={20} /></div>
             <div className="kpi-label">Pesa za mauzo</div>
-            <div className="kpi-value">{loading ? '—' : formatTZS(cashSales)}</div>
+            <div className="kpi-value">{loading ? '—' : formatTZS(Math.max(0, cashSales))}</div>
             <div className="kpi-change text-muted">Mauzo yaliyolipwa, pamoja na deni lililolipwa</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#1D4E89' }}><PiggyBank size={20} /></div>
             <div className="kpi-label">Pesa zilizohifadhiwa</div>
-            <div className="kpi-value">{loading ? '—' : formatTZS(savingsBalance)}</div>
+            <div className="kpi-value">{loading ? '—' : formatTZS(Math.max(0, savingsBalance))}</div>
             <div className="kpi-change text-muted">Save money, bila kuathiri faida</div>
           </div>
         </div>
@@ -280,7 +284,7 @@ export function WalletPage() {
           <div className="wallet-panel-head">
             <div>
               <h2>Pesa zilizohifadhiwa</h2>
-              <p>Jumla iliyobaki: <strong>{formatTZS(savingsBalance)}</strong> · {savingsEntries.length} miamala</p>
+              <p>Jumla iliyobaki: <strong>{formatTZS(Math.max(0, savingsBalance))}</strong> · {savingsEntries.length} miamala</p>
             </div>
             <PanelToggle open={panels.savings} label="pesa zilizohifadhiwa" onClick={() => togglePanel('savings')} />
           </div>
@@ -291,7 +295,7 @@ export function WalletPage() {
                   <input className="form-control" type="month" value={month} onChange={event => setMonth(event.target.value)} />
                 </label>
                 <span className="badge badge-warning">Matumizi: {formatTZS(monthUses)}</span>
-                <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('transfer')}><ArrowRightLeft size={14} /> Hamisha kwenye wallet</button>
+                <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('transfer')}><ArrowRightLeft size={14} /> Hamishia kwenye wallet</button>
                 <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('withdraw')}>Toa pesa</button>
               </div>
               <div className="table-wrapper">
@@ -306,7 +310,7 @@ export function WalletPage() {
                         <td>{SAVINGS_LABEL[row.kind]}</td>
                         <td>{row.description}</td>
                         <td style={{ fontWeight: 700, color: row.kind === 'SAVE' ? 'var(--color-success)' : 'var(--color-danger)' }}>
-                          {row.kind === 'SAVE' ? '+' : '−'}{formatTZS(row.amount)}
+                          {formatTZS(Math.max(0, Number(row.amount)))}
                         </td>
                       </tr>
                     ))}
@@ -340,7 +344,7 @@ export function WalletPage() {
                           <td>{WALLET_LABEL[row.kind]}</td>
                           <td>{row.description}</td>
                           <td style={{ fontWeight: 700, color: row.kind === 'ORDER' ? 'var(--color-danger)' : 'var(--color-success)' }}>
-                            {row.kind === 'ORDER' ? '−' : '+'}{formatTZS(row.amount)}
+                            {formatTZS(Math.max(0, Number(row.amount)))}
                           </td>
                         </tr>
                       ))}
@@ -470,7 +474,22 @@ export function WalletPage() {
               <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div className="form-group">
                   <label className="form-label">Kiasi (TZS)</label>
-                  <input className="form-control" type="number" min={0} step="any" value={amount} onChange={event => setAmount(event.target.value)} />
+                  <input
+                    className="form-control"
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={amount}
+                    onChange={event => {
+                      const next = event.target.value
+                      if (next === '') {
+                        setAmount('')
+                        return
+                      }
+                      const parsed = Number(next)
+                      setAmount(Number.isFinite(parsed) && parsed < 0 ? '0' : next)
+                    }}
+                  />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Maelezo</label>
