@@ -15,6 +15,7 @@ interface Row {
   total: number
   discount: number
   deni_amount: number
+  deni_paid: number
   payment_method: string
   customer?: { name: string } | null
   items?: { product_name: string; quantity: number; line_total: number }[]
@@ -48,7 +49,7 @@ export function MonthReceiptsPage({ kind }: { kind: Kind }) {
     const { start, end } = monthBounds(month)
     let query = supabase
       .from('receipts')
-      .select('id, receipt_number, created_at, total, discount, deni_amount, payment_method, customer:customers(name), items:receipt_items(product_name, quantity, line_total)')
+      .select('id, receipt_number, created_at, total, discount, deni_amount, deni_paid, payment_method, customer:customers(name), items:receipt_items(product_name, quantity, line_total)')
       .eq('business_id', activeBusiness!.id)
       .eq('status', 'COMPLETED')
       .gte('created_at', start)
@@ -68,6 +69,18 @@ export function MonthReceiptsPage({ kind }: { kind: Kind }) {
   const deniTotal = rows.reduce((sum, row) => sum + Number(row.deni_amount || (row.payment_method === 'DENI' ? row.total : 0)), 0)
   const discountTotal = rows.reduce((sum, row) => sum + Number(row.discount || 0), 0)
   const productTotal = rows.reduce((sum, row) => sum + (row.items ?? []).reduce((lineSum, item) => lineSum + Number(item.line_total || 0), 0), 0)
+
+  function deniDue(row: Row) {
+    return Number(row.deni_amount || (row.payment_method === 'DENI' ? row.total : 0))
+  }
+
+  function deniStatus(row: Row) {
+    const due = deniDue(row)
+    const paid = Number(row.deni_paid || 0)
+    if (due > 0 && paid >= due) return { label: 'Imelipwa', tone: 'badge-success' }
+    if (paid > 0) return { label: 'Imelipwa sehemu', tone: 'badge-warning' }
+    return { label: 'Haijalipwa', tone: 'badge-danger' }
+  }
 
   return (
     <div>
@@ -110,6 +123,7 @@ export function MonthReceiptsPage({ kind }: { kind: Kind }) {
               <th>Mteja</th>
               <th>Bidhaa</th>
               <th>{isDeni ? 'Deni' : 'Punguzo'}</th>
+              {isDeni && <th>Hali</th>}
               <th>Jumla ya risiti</th>
               <th></th>
             </tr>
@@ -117,11 +131,11 @@ export function MonthReceiptsPage({ kind }: { kind: Kind }) {
           <tbody>
             {loading ? (
               [...Array(4)].map((_, i) => (
-                <tr key={i}>{[...Array(7)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
+                <tr key={i}>{[...Array(isDeni ? 8 : 7)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
               ))
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={7}>
+                <td colSpan={isDeni ? 8 : 7}>
                   <div className="empty-state" style={{ padding: '36px 0' }}>
                     <div className="empty-state-icon">{isDeni ? <Receipt size={28} /> : <Percent size={28} />}</div>
                     <h3>Hakuna {title.toLowerCase()} mwezi huu</h3>
@@ -137,8 +151,13 @@ export function MonthReceiptsPage({ kind }: { kind: Kind }) {
                   {(row.items ?? []).map(item => `${item.product_name} · ${item.quantity}`).join(', ') || '—'}
                 </td>
                 <td style={{ fontWeight: 800, color: isDeni ? '#9A3412' : '#0F766E' }}>
-                  {formatTZS(isDeni ? (row.deni_amount || row.total) : row.discount)}
+                  {formatTZS(isDeni ? deniDue(row) : row.discount)}
                 </td>
+                {isDeni && (
+                  <td>
+                    <span className={`badge ${deniStatus(row).tone}`}>{deniStatus(row).label}</span>
+                  </td>
+                )}
                 <td style={{ fontWeight: 700 }}>{formatTZS(row.total)}</td>
                 <td>
                   <Link to={`/risiti/${row.id}`} className="btn btn-ghost btn-sm btn-icon" title="Tazama">

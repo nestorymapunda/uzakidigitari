@@ -177,6 +177,7 @@ export interface Receipt {
   cash_amount: number
   mpesa_amount: number
   deni_amount: number
+  deni_paid?: number
   mpesa_reference: string | null
   status: ReceiptStatus
   voided_by: string | null
