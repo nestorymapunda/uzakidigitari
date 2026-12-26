@@ -1716,7 +1716,12 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 .divider { border: none; border-top: 1px solid var(--color-border); margin: var(--space-4) 0; }
 .scroll-y { overflow-y: auto; }
 
+.wallet-print { display: none; }
+
 @media print {
+  .wallet-print { display: block !important; padding: 24px; }
+  .wallet-print table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+  .wallet-print th, .wallet-print td { border-bottom: 1px solid #ccc; text-align: left; padding: 6px 4px; }
   .sidebar,
   .bottom-nav,
   .topbar,

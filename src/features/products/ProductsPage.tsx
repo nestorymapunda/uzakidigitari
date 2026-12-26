@@ -149,15 +149,17 @@ export function ProductsPage() {
       const { initial_stock, ...productData } = data
       const name = data.name.trim()
       if (!name) throw new Error('Jina la bidhaa linahitajika')
-      const { data: existingNames } = await supabase
-        .from('products')
-        .select('id, name')
-        .eq('business_id', activeBusiness!.id)
-        .eq('is_active', true)
-      const duplicate = (existingNames ?? []).some(row =>
-        row.id !== editProduct?.id && row.name.trim().toLowerCase() === name.toLowerCase()
-      )
-      if (duplicate) throw new Error('Bidhaa yenye jina hilo tayari ipo. Tumia jina tofauti.')
+      if (!activeBranch) throw new Error('Chagua tawi kabla ya kuhifadhi bidhaa')
+      const { data: branchStock } = await supabase
+        .from('inventory')
+        .select('product_id, products(id, name, is_active)')
+        .eq('branch_id', activeBranch.id)
+      const duplicate = (branchStock ?? []).some(row => {
+        const product = Array.isArray(row.products) ? row.products[0] : row.products
+        return product && product.is_active !== false && product.id !== editProduct?.id
+          && String(product.name).trim().toLowerCase() === name.toLowerCase()
+      })
+      if (duplicate) throw new Error('Bidhaa yenye jina hilo tayari ipo kwenye tawi hili. Tumia jina tofauti.')
       const payload = {
         ...productData,
         name,
@@ -203,7 +205,7 @@ export function ProductsPage() {
       // Show a friendly message instead of raw DB errors
       const msg: string = err.message ?? ''
       if (msg.includes('duplicate') || msg.includes('unique')) {
-        toast.error('Bidhaa yenye jina hilo tayari ipo. Tumia jina tofauti.')
+        toast.error('Bidhaa yenye jina hilo tayari ipo kwenye tawi hili. Tumia jina tofauti.')
       } else {
         toast.error(msg || 'Hitilafu imetokea. Jaribu tena.')
       }

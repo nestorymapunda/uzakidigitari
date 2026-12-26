@@ -32,6 +32,7 @@ import { NotificationsPage } from './features/notifications/NotificationsPage'
 import { ChatPage } from './features/chat/ChatPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { AuditPage } from './features/audit/AuditPage'
+import { WalletPage } from './features/wallet/WalletPage'
 import { BranchesPage } from './features/settings/BranchesPage'
 
 export default function App() {
@@ -71,6 +72,7 @@ export default function App() {
               <Route path="/uhamisho" element={<TransfersPage />} />
               <Route path="/uhamisho/:id" element={<TransferDetailPage />} />
               <Route path="/pos" element={<PosPage />} />
+              <Route path="/wallet" element={<WalletPage />} />
               <Route path="/risiti" element={<ReceiptsPage />} />
               <Route path="/risiti/:id" element={<ReceiptDetailPage />} />
               <Route path="/mpesa" element={<MpesaPage />} />

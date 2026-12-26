@@ -1,0 +1,392 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../../contexts/AuthContext'
+import { supabase } from '../../lib/supabase'
+import { formatDateTime, formatTZS } from '../../lib/utils'
+import { ArrowRightLeft, PiggyBank, Plus, Printer, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
+import toast from 'react-hot-toast'
+
+type WalletKind = 'DEPOSIT' | 'ORDER' | 'FROM_SAVINGS'
+type SavingsKind = 'SAVE' | 'TO_WALLET' | 'WITHDRAW'
+type Modal = 'deposit' | 'order' | 'save' | 'transfer' | 'withdraw' | null
+
+interface WalletEntry {
+  id: string
+  kind: WalletKind
+  amount: number
+  description: string
+  created_at: string
+}
+
+interface SavingsEntry {
+  id: string
+  kind: SavingsKind
+  amount: number
+  description: string
+  created_at: string
+}
+
+interface OrderItem {
+  id: string
+  product_name: string
+  quantity: number
+  unit_price: number
+  line_total: number
+}
+
+interface WalletOrder {
+  id: string
+  order_number: string
+  total: number
+  created_at: string
+  items: OrderItem[]
+}
+
+interface OrderLine {
+  product_name: string
+  quantity: string
+  unit_price: string
+}
+
+const WALLET_LABEL: Record<WalletKind, string> = {
+  DEPOSIT: 'Deposit into wallet',
+  ORDER: 'Oda',
+  FROM_SAVINGS: 'Kutoka pesa zilizohifadhiwa',
+}
+
+const SAVINGS_LABEL: Record<SavingsKind, string> = {
+  SAVE: 'Save money',
+  TO_WALLET: 'Hamisha kwenye wallet',
+  WITHDRAW: 'Toa pesa',
+}
+
+function emptyLine(): OrderLine {
+  return { product_name: '', quantity: '1', unit_price: '' }
+}
+
+export function WalletPage() {
+  const { activeBusiness, activeBranch } = useAuth()
+  const [loading, setLoading] = useState(true)
+  const [cashSales, setCashSales] = useState(0)
+  const [walletBalance, setWalletBalance] = useState(0)
+  const [savingsBalance, setSavingsBalance] = useState(0)
+  const [walletEntries, setWalletEntries] = useState<WalletEntry[]>([])
+  const [savingsEntries, setSavingsEntries] = useState<SavingsEntry[]>([])
+  const [orders, setOrders] = useState<WalletOrder[]>([])
+  const [modal, setModal] = useState<Modal>(null)
+  const [amount, setAmount] = useState('')
+  const [description, setDescription] = useState('')
+  const [lines, setLines] = useState<OrderLine[]>([emptyLine()])
+  const [saving, setSaving] = useState(false)
+  const [printOrder, setPrintOrder] = useState<WalletOrder | null>(null)
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
+
+  useEffect(() => {
+    if (activeBusiness && activeBranch) void load()
+  }, [activeBusiness?.id, activeBranch?.id])
+
+  async function load() {
+    if (!activeBranch) return
+    setLoading(true)
+    const [cash, wallet, savings, entries, saved, orderRows] = await Promise.all([
+      supabase.rpc('fn_branch_cash_sales', { p_branch_id: activeBranch.id }),
+      supabase.rpc('fn_wallet_balance', { p_branch_id: activeBranch.id }),
+      supabase.rpc('fn_savings_balance', { p_branch_id: activeBranch.id }),
+      supabase.from('wallet_entries').select('id, kind, amount, description, created_at').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(80),
+      supabase.from('savings_entries').select('id, kind, amount, description, created_at').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(80),
+      supabase.from('wallet_orders').select('id, order_number, total, created_at, items:wallet_order_items(id, product_name, quantity, unit_price, line_total)').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(40),
+    ])
+    if (cash.error || wallet.error || savings.error) {
+      toast.error('Imeshindwa kupakia pochi')
+    }
+    setCashSales(Number(cash.data ?? 0))
+    setWalletBalance(Number(wallet.data ?? 0))
+    setSavingsBalance(Number(savings.data ?? 0))
+    setWalletEntries((entries.data ?? []) as WalletEntry[])
+    setSavingsEntries((saved.data ?? []) as SavingsEntry[])
+    setOrders((orderRows.data ?? []) as WalletOrder[])
+    setLoading(false)
+  }
+
+  const orderTotal = useMemo(() => lines.reduce((sum, line) => {
+    const qty = Number(line.quantity)
+    const price = Number(line.unit_price)
+    if (!Number.isFinite(qty) || !Number.isFinite(price)) return sum
+    return sum + qty * price
+  }, 0), [lines])
+
+  const monthUses = useMemo(() => savingsEntries
+    .filter(row => row.kind === 'WITHDRAW' && row.created_at.slice(0, 7) === month)
+    .reduce((sum, row) => sum + Number(row.amount), 0), [savingsEntries, month])
+
+  function open(next: Modal) {
+    setAmount('')
+    setDescription('')
+    setLines([emptyLine()])
+    setModal(next)
+  }
+
+  async function submitMoney() {
+    if (!activeBusiness || !activeBranch || !modal || modal === 'order') return
+    const value = Number(amount)
+    if (!Number.isFinite(value) || value <= 0) {
+      toast.error('Weka kiasi sahihi')
+      return
+    }
+    if (!description.trim()) {
+      toast.error('Andika maelezo')
+      return
+    }
+    setSaving(true)
+    const payload = {
+      p_business_id: activeBusiness.id,
+      p_branch_id: activeBranch.id,
+      p_amount: value,
+      p_description: description.trim(),
+    }
+    const call = modal === 'deposit'
+      ? supabase.rpc('fn_wallet_deposit', payload)
+      : modal === 'save'
+        ? supabase.rpc('fn_savings_add', payload)
+        : supabase.rpc('fn_savings_move', { ...payload, p_kind: modal === 'transfer' ? 'TO_WALLET' : 'WITHDRAW' })
+    const { error } = await call
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    toast.success(modal === 'deposit' ? 'Pesa zimeongezwa kwenye wallet' : modal === 'save' ? 'Pesa zimehifadhiwa' : modal === 'transfer' ? 'Pesa zimehamishwa kwenye wallet' : 'Pesa zimetolewa')
+    setModal(null)
+    void load()
+  }
+
+  async function submitOrder() {
+    if (!activeBusiness || !activeBranch) return
+    const items = lines.map(line => ({
+      product_name: line.product_name.trim(),
+      quantity: Number(line.quantity),
+      unit_price: Number(line.unit_price),
+    }))
+    if (items.some(item => !item.product_name || !(item.quantity > 0) || !(item.unit_price >= 0) || Number.isNaN(item.unit_price))) {
+      toast.error('Kila bidhaa iwe na jina, idadi, na bei')
+      return
+    }
+    if (orderTotal > walletBalance) {
+      toast.error('Pesa kwenye wallet hazitoshi. Weka pesa kwenye wallet au ghairi oda.')
+      return
+    }
+    setSaving(true)
+    const { data, error } = await supabase.rpc('fn_wallet_place_order', {
+      p_business_id: activeBusiness.id,
+      p_branch_id: activeBranch.id,
+      p_items: items,
+    })
+    setSaving(false)
+    if (error) {
+      toast.error(error.message.includes('hazitoshi') ? 'Pesa kwenye wallet hazitoshi. Weka pesa kwenye wallet au ghairi oda.' : error.message)
+      return
+    }
+    const placed = data as { order_number: string }
+    toast.success(`Oda ${placed.order_number} imehifadhiwa`)
+    setModal(null)
+    void load()
+  }
+
+  function print(order: WalletOrder) {
+    setPrintOrder(order)
+    window.setTimeout(() => window.print(), 50)
+  }
+
+  const modalTitle = modal === 'deposit' ? 'Deposit into wallet'
+    : modal === 'save' ? 'Save money'
+      : modal === 'transfer' ? 'Hamisha kwenye wallet'
+        : modal === 'withdraw' ? 'Toa pesa'
+          : 'Oda mpya'
+
+  return (
+    <div>
+      <div className="no-print">
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Wallet</h1>
+            <p className="page-subtitle">Pesa za mauzo ya taslimu za {activeBranch?.name ?? 'tawi'}. Kuweka pesa hapa hakubadilishi faida ya mauzo.</p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" type="button" onClick={() => open('deposit')}><Plus size={16} /> Deposit into wallet</button>
+            <button className="btn btn-secondary" type="button" onClick={() => open('order')}><ShoppingBag size={16} /> Oda</button>
+            <button className="btn btn-secondary" type="button" onClick={() => open('save')}><PiggyBank size={16} /> Save money</button>
+          </div>
+        </div>
+
+        <div className="kpi-grid" style={{ marginBottom: 20 }}>
+          <div className="kpi-card">
+            <div className="kpi-icon" style={{ background: '#0A5C45' }}><Wallet size={20} /></div>
+            <div className="kpi-label">Salio la wallet</div>
+            <div className="kpi-value">{loading ? '—' : formatTZS(walletBalance)}</div>
+            <div className="kpi-change text-muted">Mauzo ya taslimu, deposit, na oda</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-icon" style={{ background: '#0F766E' }}><ShoppingBag size={20} /></div>
+            <div className="kpi-label">Pesa za mauzo (taslimu)</div>
+            <div className="kpi-value">{loading ? '—' : formatTZS(cashSales)}</div>
+            <div className="kpi-change text-muted">Zilizokusanywa kutoka bidhaa zilizouzwa</div>
+          </div>
+          <div className="kpi-card">
+            <div className="kpi-icon" style={{ background: '#1D4E89' }}><PiggyBank size={20} /></div>
+            <div className="kpi-label">Pesa zilizohifadhiwa</div>
+            <div className="kpi-value">{loading ? '—' : formatTZS(savingsBalance)}</div>
+            <div className="kpi-change text-muted">Save money, bila kuathiri faida</div>
+          </div>
+        </div>
+
+        <div className="card" style={{ marginBottom: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+            <div>
+              <h2 style={{ fontSize: '1rem', margin: 0 }}>Pesa zilizohifadhiwa</h2>
+              <p className="text-sm text-muted" style={{ margin: '4px 0 0' }}>Jumla iliyobaki: <strong>{formatTZS(savingsBalance)}</strong></p>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <label className="text-sm text-muted">Matumizi ya mwezi
+                <input className="form-control" type="month" value={month} onChange={event => setMonth(event.target.value)} style={{ width: 160, marginLeft: 8 }} />
+              </label>
+              <span className="badge badge-warning">Matumizi: {formatTZS(monthUses)}</span>
+              <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('transfer')}><ArrowRightLeft size={14} /> Hamisha kwenye wallet</button>
+              <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('withdraw')}>Toa pesa</button>
+            </div>
+          </div>
+          <div className="table-wrapper">
+            <table>
+              <thead><tr><th>Tarehe</th><th>Aina</th><th>Maelezo</th><th>Kiasi</th></tr></thead>
+              <tbody>
+                {savingsEntries.length === 0 ? (
+                  <tr><td colSpan={4}><div className="empty-state" style={{ padding: 24 }}><h3>Hakuna pesa zilizohifadhiwa</h3></div></td></tr>
+                ) : savingsEntries.map(row => (
+                  <tr key={row.id}>
+                    <td>{formatDateTime(row.created_at)}</td>
+                    <td>{SAVINGS_LABEL[row.kind]}</td>
+                    <td>{row.description}</td>
+                    <td style={{ fontWeight: 700, color: row.kind === 'SAVE' ? 'var(--color-success)' : 'var(--color-danger)' }}>
+                      {row.kind === 'SAVE' ? '+' : '−'}{formatTZS(row.amount)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: 20 }}>
+          <div className="table-wrapper">
+            <table>
+              <thead><tr><th>Tarehe</th><th>Aina</th><th>Maelezo</th><th>Kiasi</th></tr></thead>
+              <tbody>
+                <tr><td colSpan={4} style={{ fontWeight: 700 }}>Miamala ya wallet</td></tr>
+                {walletEntries.length === 0 ? (
+                  <tr><td colSpan={4}><div className="empty-state" style={{ padding: 24 }}><h3>Hakuna muamala wa wallet bado</h3></div></td></tr>
+                ) : walletEntries.map(row => (
+                  <tr key={row.id}>
+                    <td>{formatDateTime(row.created_at)}</td>
+                    <td>{WALLET_LABEL[row.kind]}</td>
+                    <td>{row.description}</td>
+                    <td style={{ fontWeight: 700, color: row.kind === 'ORDER' ? 'var(--color-danger)' : 'var(--color-success)' }}>
+                      {row.kind === 'ORDER' ? '−' : '+'}{formatTZS(row.amount)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="table-wrapper">
+            <table>
+              <thead><tr><th>Oda</th><th>Jumla</th><th></th></tr></thead>
+              <tbody>
+                {orders.length === 0 ? (
+                  <tr><td colSpan={3}><div className="empty-state" style={{ padding: 24 }}><h3>Hakuna oda bado</h3></div></td></tr>
+                ) : orders.map(order => (
+                  <tr key={order.id}>
+                    <td>
+                      <div style={{ fontWeight: 700 }}>{order.order_number}</div>
+                      <div className="text-sm text-muted">{formatDateTime(order.created_at)}</div>
+                    </td>
+                    <td style={{ fontWeight: 700 }}>{formatTZS(order.total)}</td>
+                    <td><button className="btn btn-ghost btn-sm" type="button" onClick={() => print(order)}><Printer size={14} /> Chapisha</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {printOrder && (
+        <div className="wallet-print">
+          <h1>Oda {printOrder.order_number}</h1>
+          <p>{activeBusiness?.name} · {activeBranch?.name}</p>
+          <p>{formatDateTime(printOrder.created_at)}</p>
+          <table>
+            <thead><tr><th>Bidhaa</th><th>Idadi</th><th>Bei</th><th>Jumla</th></tr></thead>
+            <tbody>
+              {printOrder.items?.map(item => (
+                <tr key={item.id}>
+                  <td>{item.product_name}</td>
+                  <td>{item.quantity}</td>
+                  <td>{formatTZS(item.unit_price)}</td>
+                  <td>{formatTZS(item.line_total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p style={{ fontWeight: 800 }}>Jumla: {formatTZS(printOrder.total)}</p>
+        </div>
+      )}
+
+      {modal && (
+        <div className="modal-overlay no-print" onClick={event => event.target === event.currentTarget && setModal(null)}>
+          <div className="modal" style={{ maxWidth: modal === 'order' ? 640 : 440 }}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: '1.05rem' }}>{modalTitle}</h2>
+              <button className="btn btn-ghost btn-icon" type="button" onClick={() => setModal(null)}><X size={18} /></button>
+            </div>
+            {modal === 'order' ? (
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <p className="text-sm text-muted">Salio la wallet: <strong>{formatTZS(walletBalance)}</strong>. Oda haibadilishi faida ya mauzo.</p>
+                {lines.map((line, index) => (
+                  <div key={index} style={{ display: 'grid', gridTemplateColumns: '1.4fr 0.6fr 0.8fr auto', gap: 8 }}>
+                    <input className="form-control" placeholder="Bidhaa" value={line.product_name} onChange={event => setLines(rows => rows.map((row, i) => i === index ? { ...row, product_name: event.target.value } : row))} />
+                    <input className="form-control" type="number" min={0} step="any" placeholder="Idadi" value={line.quantity} onChange={event => setLines(rows => rows.map((row, i) => i === index ? { ...row, quantity: event.target.value } : row))} />
+                    <input className="form-control" type="number" min={0} step="any" placeholder="Bei" value={line.unit_price} onChange={event => setLines(rows => rows.map((row, i) => i === index ? { ...row, unit_price: event.target.value } : row))} />
+                    <button className="btn btn-ghost btn-icon" type="button" onClick={() => setLines(rows => rows.length === 1 ? rows : rows.filter((_, i) => i !== index))}><Trash2 size={15} /></button>
+                  </div>
+                ))}
+                <button className="btn btn-secondary btn-sm" type="button" onClick={() => setLines(rows => [...rows, emptyLine()])}><Plus size={14} /> Ongeza bidhaa</button>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
+                  <span>Jumla ya oda</span>
+                  <span>{formatTZS(orderTotal)}</span>
+                </div>
+                {orderTotal > walletBalance && (
+                  <p style={{ color: 'var(--color-danger)', margin: 0 }}>Pesa kwenye wallet hazitoshi. Weka pesa kwenye wallet au ghairi oda.</p>
+                )}
+              </div>
+            ) : (
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div className="form-group">
+                  <label className="form-label">Kiasi (TZS)</label>
+                  <input className="form-control" type="number" min={0} step="any" value={amount} onChange={event => setAmount(event.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Maelezo</label>
+                  <input className="form-control" value={description} onChange={event => setDescription(event.target.value)} placeholder="Andika maelezo" />
+                </div>
+              </div>
+            )}
+            <div className="modal-footer">
+              <button className="btn btn-secondary" type="button" onClick={() => setModal(null)}>Ghairi</button>
+              <button className="btn btn-primary" type="button" disabled={saving} onClick={() => modal === 'order' ? void submitOrder() : void submitMoney()}>
+                {saving ? 'Inahifadhi...' : modal === 'order' ? 'Kamilisha oda' : 'Hifadhi'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

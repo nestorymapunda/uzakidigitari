@@ -16,6 +16,7 @@ const ROUTE_ACCESS: { prefix: string; roles: AppRole[] }[] = [
   { prefix: '/stock', roles: ['OWNER_ADMIN', 'MANAGER', 'STOREKEEPER'] },
   { prefix: '/mauzo', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER', 'STOREKEEPER'] },
   { prefix: '/uhamisho', roles: ['OWNER_ADMIN', 'MANAGER', 'STOREKEEPER'] },
+  { prefix: '/wallet', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER'] },
   { prefix: '/risiti', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER'] },
   { prefix: '/mpesa', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'MPESA_AGENT'] },
   { prefix: '/matumizi', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT'] },

@@ -42,13 +42,14 @@ export function InventoryPage() {
 
   async function nameTaken(name: string, productId: string) {
     const { data } = await supabase
-      .from('products')
-      .select('id, name')
-      .eq('business_id', activeBusiness!.id)
-      .eq('is_active', true)
-    return (data ?? []).some((row: { id: string; name: string }) =>
-      row.id !== productId && row.name.trim().toLowerCase() === name.trim().toLowerCase()
-    )
+      .from('inventory')
+      .select('product_id, products(id, name, is_active)')
+      .eq('branch_id', activeBranch!.id)
+    return (data ?? []).some((row: any) => {
+      const product = Array.isArray(row.products) ? row.products[0] : row.products
+      return product && product.is_active !== false && product.id !== productId
+        && String(product.name).trim().toLowerCase() === name.trim().toLowerCase()
+    })
   }
 
   async function saveEdit(event: FormEvent) {
@@ -60,7 +61,7 @@ export function InventoryPage() {
       return
     }
     if (await nameTaken(name, editItem.product_id)) {
-      toast.error('Bidhaa yenye jina hilo tayari ipo. Tumia jina tofauti.')
+      toast.error('Bidhaa yenye jina hilo tayari ipo kwenye tawi hili. Tumia jina tofauti.')
       return
     }
     setSavingEdit(true)
