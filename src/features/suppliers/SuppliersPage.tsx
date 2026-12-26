@@ -14,7 +14,7 @@ interface SupplierForm {
 }
 
 export function SuppliersPage() {
-  const { activeBusiness } = useAuth()
+  const { activeBusiness, activeBranch } = useAuth()
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -24,14 +24,16 @@ export function SuppliersPage() {
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<SupplierForm>()
 
   useEffect(() => {
-    if (activeBusiness) loadSuppliers()
-  }, [activeBusiness?.id])
+    if (activeBusiness && activeBranch) loadSuppliers()
+  }, [activeBusiness?.id, activeBranch?.id])
 
   async function loadSuppliers() {
     setLoading(true)
     const { data } = await supabase
       .from('suppliers').select('*')
-      .eq('business_id', activeBusiness!.id).order('name')
+      .eq('business_id', activeBusiness!.id)
+      .eq('branch_id', activeBranch!.id)
+      .order('name')
     setSuppliers(data ?? [])
     setLoading(false)
   }
@@ -55,7 +57,8 @@ export function SuppliersPage() {
         if (error) throw error
         toast.success('Muuzaji amesasishwa')
       } else {
-        const { error } = await supabase.from('suppliers').insert({ ...data, business_id: activeBusiness!.id })
+        if (!activeBranch) throw new Error('Chagua tawi kabla ya kuongeza muuzaji')
+        const { error } = await supabase.from('suppliers').insert({ ...data, business_id: activeBusiness!.id, branch_id: activeBranch.id })
         if (error) throw error
         toast.success('Muuzaji ameongezwa')
       }

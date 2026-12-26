@@ -29,8 +29,8 @@ export function CustomersPage() {
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<CustomerForm>()
 
   useEffect(() => {
-    if (activeBusiness) loadCustomers()
-  }, [activeBusiness?.id])
+    if (activeBusiness && activeBranch) loadCustomers()
+  }, [activeBusiness?.id, activeBranch?.id])
 
   async function loadCustomers() {
     setLoading(true)
@@ -38,6 +38,7 @@ export function CustomersPage() {
       .from('customers')
       .select('*')
       .eq('business_id', activeBusiness!.id)
+      .eq('branch_id', activeBranch!.id)
       .order('name')
     setCustomers(data ?? [])
     setLoading(false)
@@ -50,6 +51,7 @@ export function CustomersPage() {
       .from('receipts')
       .select('*')
       .eq('customer_id', c.id)
+      .eq('branch_id', activeBranch!.id)
       .order('created_at', { ascending: false })
       .limit(10)
     setHistory((data as any) ?? [])
@@ -75,7 +77,8 @@ export function CustomersPage() {
         if (error) throw error
         toast.success('Mteja amesasishwa')
       } else {
-        const { error } = await supabase.from('customers').insert({ ...data, business_id: activeBusiness!.id })
+        if (!activeBranch) throw new Error('Chagua tawi kabla ya kuongeza mteja')
+        const { error } = await supabase.from('customers').insert({ ...data, business_id: activeBusiness!.id, branch_id: activeBranch.id })
         if (error) throw error
         toast.success('Mteja ameongezwa')
       }

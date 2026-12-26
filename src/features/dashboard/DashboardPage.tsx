@@ -137,7 +137,7 @@ export function DashboardPage() {
       loadKPIs(bizId, branchId, today),
       loadLowStock(bizId, branchId),
       loadPendingTransfers(bizId),
-      loadNotifications(bizId),
+      loadNotifications(bizId, branchId),
     ])
     setLoading(false)
   }
@@ -202,6 +202,7 @@ export function DashboardPage() {
       .from('customers')
       .select('outstanding_debt')
       .eq('business_id', bizId)
+      .eq('branch_id', branchId)
     const totalDebt = customers?.reduce((sum, c) => sum + Number(c.outstanding_debt), 0) ?? 0
 
     setKpis({
@@ -246,11 +247,12 @@ export function DashboardPage() {
     setPendingTransfers((data as any) ?? [])
   }
 
-  async function loadNotifications(bizId: string) {
+  async function loadNotifications(bizId: string, branchId: string) {
     const { data } = await supabase
       .from('notifications')
       .select('*')
       .eq('business_id', bizId)
+      .eq('branch_id', branchId)
       .eq('is_read', false)
       .order('created_at', { ascending: false })
       .limit(5)

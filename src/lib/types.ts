@@ -153,6 +153,7 @@ export interface StockTransferItem {
 export interface Customer {
   id: string
   business_id: string
+  branch_id: string | null
   name: string
   phone: string | null
   outstanding_debt: number
@@ -228,6 +229,7 @@ export interface TillReconciliation {
 export interface Supplier {
   id: string
   business_id: string
+  branch_id: string | null
   name: string
   phone: string | null
   amount_owed: number

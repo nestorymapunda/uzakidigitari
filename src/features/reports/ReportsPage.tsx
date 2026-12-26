@@ -310,6 +310,7 @@ export function ReportsPage() {
           .from('customers')
           .select('name, phone, outstanding_debt, last_purchase_at')
           .eq('business_id', activeBusiness.id)
+          .eq('branch_id', activeBranch.id)
           .gt('outstanding_debt', 0)
           .order('outstanding_debt', { ascending: false })
 
@@ -332,6 +333,7 @@ export function ReportsPage() {
           .from('suppliers')
           .select('name, phone, amount_owed')
           .eq('business_id', activeBusiness.id)
+          .eq('branch_id', activeBranch.id)
           .gt('amount_owed', 0)
           .order('amount_owed', { ascending: false })
 

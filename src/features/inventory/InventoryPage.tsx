@@ -95,7 +95,14 @@ export function InventoryPage() {
   async function deleteStockItem(item: any) {
     const name = item.products?.name ?? 'bidhaa'
     if (!confirm(`Futa kabisa "${name}"? Itaondolewa kwenye database. Jina hili linaweza tumika tena.`)) return
-    const { error } = await supabase.from('products').delete().eq('id', item.product_id)
+    if (!activeBranch) return
+    const { error: stockError } = await supabase.from('inventory').delete().eq('product_id', item.product_id).eq('branch_id', activeBranch.id)
+    if (stockError) {
+      toast.error('Hitilafu ya kufuta bidhaa')
+      return
+    }
+    const { count } = await supabase.from('inventory').select('id', { count: 'exact', head: true }).eq('product_id', item.product_id)
+    const { error } = count ? { error: null } : await supabase.from('products').delete().eq('id', item.product_id)
     if (error) {
       toast.error('Hitilafu ya kufuta bidhaa')
       return

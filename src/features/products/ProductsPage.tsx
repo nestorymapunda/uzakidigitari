@@ -216,11 +216,27 @@ export function ProductsPage() {
   async function deleteProduct(p: Product) {
     if (!activeBusiness) return
     if (!confirm(`Futa kabisa "${p.name}"? Itaondolewa kwenye database. Jina hili linaweza tumika tena.`)) return
-    const { error } = await supabase
-      .from('products')
+    if (!activeBranch) return
+    const { error: stockError } = await supabase
+      .from('inventory')
       .delete()
-      .eq('id', p.id)
-      .eq('business_id', activeBusiness.id)
+      .eq('product_id', p.id)
+      .eq('branch_id', activeBranch.id)
+    if (stockError) {
+      toast.error('Hitilafu ya kufuta bidhaa')
+      return
+    }
+    const { count } = await supabase
+      .from('inventory')
+      .select('id', { count: 'exact', head: true })
+      .eq('product_id', p.id)
+    const { error } = count
+      ? { error: null }
+      : await supabase
+        .from('products')
+        .delete()
+        .eq('id', p.id)
+        .eq('business_id', activeBusiness.id)
     if (error) {
       toast.error('Hitilafu ya kufuta bidhaa')
       return

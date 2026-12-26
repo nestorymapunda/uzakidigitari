@@ -78,6 +78,7 @@ export function PosPage() {
       .from('customers')
       .select('*')
       .eq('business_id', activeBusiness!.id)
+      .eq('branch_id', activeBranch!.id)
       .order('name')
     setCustomers((custs as any) ?? [])
     setLoading(false)
@@ -85,14 +86,14 @@ export function PosPage() {
 
   async function addCustomer() {
     const name = newCustomerName.trim()
-    if (!name || !activeBusiness) {
+    if (!name || !activeBusiness || !activeBranch) {
       toast.error('Andika jina la mteja')
       return
     }
     setAddingCustomer(true)
     const { data, error } = await supabase
       .from('customers')
-      .insert({ business_id: activeBusiness.id, name, phone: newCustomerPhone.trim() || null })
+      .insert({ business_id: activeBusiness.id, branch_id: activeBranch.id, name, phone: newCustomerPhone.trim() || null })
       .select('*')
       .single()
     setAddingCustomer(false)

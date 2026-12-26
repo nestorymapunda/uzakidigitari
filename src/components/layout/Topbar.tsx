@@ -26,14 +26,15 @@ export function Topbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar: () =
       .subscribe()
 
     return () => { supabase.removeChannel(channel) }
-  }, [activeBusiness?.id])
+  }, [activeBusiness?.id, activeBranch?.id])
 
   async function loadUnreadCount() {
-    if (!activeBusiness) return
+    if (!activeBusiness || !activeBranch) return
     const { count } = await supabase
       .from('notifications')
       .select('*', { count: 'exact', head: true })
       .eq('business_id', activeBusiness.id)
+      .eq('branch_id', activeBranch.id)
       .eq('is_read', false)
     setUnreadCount(count ?? 0)
   }

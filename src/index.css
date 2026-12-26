@@ -2256,3 +2256,77 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   .wallet-order-line { grid-template-columns: 1fr; }
   .sales-pager { flex-wrap: wrap; }
 }
+
+.wallet-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.wallet-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--color-surface-2);
+}
+
+.wallet-panel-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.wallet-panel-head p {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+
+.wallet-panel-toggle { flex-shrink: 0; }
+
+.wallet-panel-body { padding: 14px 16px 16px; }
+
+.wallet-panel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.wallet-panel-tools label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wallet-panel-tools .form-control { width: 160px; }
+
+.wallet-empty { padding: 18px 8px; }
+
+.wallet-split {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.wallet-split .wallet-panel { margin-bottom: 0; }
+
+@media (max-width: 900px) {
+  .wallet-split { grid-template-columns: 1fr; }
+  .wallet-split .wallet-panel { margin-bottom: 16px; }
+}
+
+@media (max-width: 640px) {
+  .wallet-panel-head { align-items: flex-start; }
+  .wallet-panel-tools,
+  .wallet-panel-tools label,
+  .wallet-panel-tools .form-control,
+  .wallet-panel-tools .btn { width: 100%; }
+  .wallet-panel-tools .btn { justify-content: center; }
+}

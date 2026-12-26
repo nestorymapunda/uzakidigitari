@@ -107,15 +107,15 @@ const NOTIF_LABELS: Record<string, string> = {
 }
 
 export function NotificationsPage() {
-  const { activeBusiness } = useAuth()
+  const { activeBusiness, activeBranch } = useAuth()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'ALL' | 'UNREAD'>('ALL')
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (activeBusiness) loadNotifications()
-  }, [activeBusiness?.id, filter])
+    if (activeBusiness && activeBranch) loadNotifications()
+  }, [activeBusiness?.id, activeBranch?.id, filter])
 
   async function loadNotifications() {
     setLoading(true)
@@ -123,6 +123,7 @@ export function NotificationsPage() {
       .from('notifications')
       .select('*')
       .eq('business_id', activeBusiness!.id)
+      .eq('branch_id', activeBranch!.id)
       .order('created_at', { ascending: false })
       .limit(50)
 

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatDateTime, formatTZS } from '../../lib/utils'
-import { ArrowRightLeft, PiggyBank, Plus, Printer, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
+import { ArrowRightLeft, ChevronDown, ChevronUp, PiggyBank, Plus, Printer, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 type WalletKind = 'DEPOSIT' | 'ORDER' | 'FROM_SAVINGS' | 'DEBT_PAYMENT'
@@ -64,6 +64,25 @@ function emptyLine(): OrderLine {
   return { product_name: '', quantity: '1', unit_price: '' }
 }
 
+function panelsStartOpen() {
+  return typeof window === 'undefined' || !window.matchMedia('(max-width: 800px)').matches
+}
+
+function PanelToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      className="btn btn-secondary btn-sm wallet-panel-toggle"
+      type="button"
+      aria-expanded={open}
+      aria-label={`${open ? 'Ficha' : 'Onyesha'} ${label}`}
+      onClick={onClick}
+    >
+      {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+      {open ? 'Ficha' : 'Onyesha'}
+    </button>
+  )
+}
+
 export function WalletPage() {
   const { activeBusiness, activeBranch } = useAuth()
   const [loading, setLoading] = useState(true)
@@ -82,6 +101,14 @@ export function WalletPage() {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [catalog, setCatalog] = useState<{ id: string; name: string; sale_price: number }[]>([])
   const [openSearch, setOpenSearch] = useState<number | null>(null)
+  const [panels, setPanels] = useState(() => {
+    const open = panelsStartOpen()
+    return { savings: open, movements: open, orders: open }
+  })
+
+  function togglePanel(key: 'savings' | 'movements' | 'orders') {
+    setPanels(current => ({ ...current, [key]: !current[key] }))
+  }
 
   useEffect(() => {
     if (activeBusiness && activeBranch) void load()
@@ -220,7 +247,6 @@ export function WalletPage() {
         <div className="page-header">
           <div>
             <h1 className="page-title">Wallet</h1>
-            <p className="page-subtitle">Pesa za bidhaa zilizouzwa kwenye Mauzo za {activeBranch?.name ?? 'tawi'}. Deni linaingia wallet baada ya Lipa deni. Kuweka pesa hapa hakubadilishi faida ya mauzo.</p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button className="btn btn-primary" type="button" onClick={() => open('deposit')}><Plus size={16} /> Deposit into wallet</button>
@@ -240,7 +266,7 @@ export function WalletPage() {
             <div className="kpi-icon" style={{ background: '#0F766E' }}><ShoppingBag size={20} /></div>
             <div className="kpi-label">Pesa za mauzo</div>
             <div className="kpi-value">{loading ? '—' : formatTZS(cashSales)}</div>
-            <div className="kpi-change text-muted">Mauzo yaliyolipwa. Deni linaingia baada ya Lipa deni</div>
+            <div className="kpi-change text-muted">Mauzo yaliyolipwa, pamoja na deni lililolipwa</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#1D4E89' }}><PiggyBank size={20} /></div>
@@ -250,82 +276,112 @@ export function WalletPage() {
           </div>
         </div>
 
-        <div className="card" style={{ marginBottom: 20 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+        <section className="wallet-panel">
+          <div className="wallet-panel-head">
             <div>
-              <h2 style={{ fontSize: '1rem', margin: 0 }}>Pesa zilizohifadhiwa</h2>
-              <p className="text-sm text-muted" style={{ margin: '4px 0 0' }}>Jumla iliyobaki: <strong>{formatTZS(savingsBalance)}</strong></p>
+              <h2>Pesa zilizohifadhiwa</h2>
+              <p>Jumla iliyobaki: <strong>{formatTZS(savingsBalance)}</strong> · {savingsEntries.length} miamala</p>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <label className="text-sm text-muted">Matumizi ya mwezi
-                <input className="form-control" type="month" value={month} onChange={event => setMonth(event.target.value)} style={{ width: 160, marginLeft: 8 }} />
-              </label>
-              <span className="badge badge-warning">Matumizi: {formatTZS(monthUses)}</span>
-              <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('transfer')}><ArrowRightLeft size={14} /> Hamisha kwenye wallet</button>
-              <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('withdraw')}>Toa pesa</button>
+            <PanelToggle open={panels.savings} label="pesa zilizohifadhiwa" onClick={() => togglePanel('savings')} />
+          </div>
+          {panels.savings && (
+            <div className="wallet-panel-body">
+              <div className="wallet-panel-tools">
+                <label className="text-sm text-muted">Matumizi ya mwezi
+                  <input className="form-control" type="month" value={month} onChange={event => setMonth(event.target.value)} />
+                </label>
+                <span className="badge badge-warning">Matumizi: {formatTZS(monthUses)}</span>
+                <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('transfer')}><ArrowRightLeft size={14} /> Hamisha kwenye wallet</button>
+                <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('withdraw')}>Toa pesa</button>
+              </div>
+              <div className="table-wrapper">
+                <table>
+                  <thead><tr><th>Tarehe</th><th>Aina</th><th>Maelezo</th><th>Kiasi</th></tr></thead>
+                  <tbody>
+                    {savingsEntries.length === 0 ? (
+                      <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna pesa zilizohifadhiwa</h3></div></td></tr>
+                    ) : savingsEntries.map(row => (
+                      <tr key={row.id}>
+                        <td>{formatDateTime(row.created_at)}</td>
+                        <td>{SAVINGS_LABEL[row.kind]}</td>
+                        <td>{row.description}</td>
+                        <td style={{ fontWeight: 700, color: row.kind === 'SAVE' ? 'var(--color-success)' : 'var(--color-danger)' }}>
+                          {row.kind === 'SAVE' ? '+' : '−'}{formatTZS(row.amount)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-          <div className="table-wrapper">
-            <table>
-              <thead><tr><th>Tarehe</th><th>Aina</th><th>Maelezo</th><th>Kiasi</th></tr></thead>
-              <tbody>
-                {savingsEntries.length === 0 ? (
-                  <tr><td colSpan={4}><div className="empty-state" style={{ padding: 24 }}><h3>Hakuna pesa zilizohifadhiwa</h3></div></td></tr>
-                ) : savingsEntries.map(row => (
-                  <tr key={row.id}>
-                    <td>{formatDateTime(row.created_at)}</td>
-                    <td>{SAVINGS_LABEL[row.kind]}</td>
-                    <td>{row.description}</td>
-                    <td style={{ fontWeight: 700, color: row.kind === 'SAVE' ? 'var(--color-success)' : 'var(--color-danger)' }}>
-                      {row.kind === 'SAVE' ? '+' : '−'}{formatTZS(row.amount)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+          )}
+        </section>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 0.9fr', gap: 20 }}>
-          <div className="table-wrapper">
-            <table>
-              <thead><tr><th>Tarehe</th><th>Aina</th><th>Maelezo</th><th>Kiasi</th></tr></thead>
-              <tbody>
-                <tr><td colSpan={4} style={{ fontWeight: 700 }}>Miamala ya wallet</td></tr>
-                {walletEntries.length === 0 ? (
-                  <tr><td colSpan={4}><div className="empty-state" style={{ padding: 24 }}><h3>Hakuna muamala wa wallet bado</h3></div></td></tr>
-                ) : walletEntries.map(row => (
-                  <tr key={row.id}>
-                    <td>{formatDateTime(row.created_at)}</td>
-                    <td>{WALLET_LABEL[row.kind]}</td>
-                    <td>{row.description}</td>
-                    <td style={{ fontWeight: 700, color: row.kind === 'ORDER' ? 'var(--color-danger)' : 'var(--color-success)' }}>
-                      {row.kind === 'ORDER' ? '−' : '+'}{formatTZS(row.amount)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="table-wrapper">
-            <table>
-              <thead><tr><th>Oda</th><th>Jumla</th><th></th></tr></thead>
-              <tbody>
-                {orders.length === 0 ? (
-                  <tr><td colSpan={3}><div className="empty-state" style={{ padding: 24 }}><h3>Hakuna oda bado</h3></div></td></tr>
-                ) : orders.map(order => (
-                  <tr key={order.id}>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>{order.order_number}</div>
-                      <div className="text-sm text-muted">{formatDateTime(order.created_at)}</div>
-                    </td>
-                    <td style={{ fontWeight: 700 }}>{formatTZS(order.total)}</td>
-                    <td><button className="btn btn-ghost btn-sm" type="button" onClick={() => print(order)}><Printer size={14} /> Chapisha</button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <div className="wallet-split">
+          <section className="wallet-panel">
+            <div className="wallet-panel-head">
+              <div>
+                <h2>Miamala ya wallet</h2>
+                <p>{walletEntries.length} miamala</p>
+              </div>
+              <PanelToggle open={panels.movements} label="miamala ya wallet" onClick={() => togglePanel('movements')} />
+            </div>
+            {panels.movements && (
+              <div className="wallet-panel-body">
+                <div className="table-wrapper">
+                  <table>
+                    <thead><tr><th>Tarehe</th><th>Aina</th><th>Maelezo</th><th>Kiasi</th></tr></thead>
+                    <tbody>
+                      {walletEntries.length === 0 ? (
+                        <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna muamala wa wallet bado</h3></div></td></tr>
+                      ) : walletEntries.map(row => (
+                        <tr key={row.id}>
+                          <td>{formatDateTime(row.created_at)}</td>
+                          <td>{WALLET_LABEL[row.kind]}</td>
+                          <td>{row.description}</td>
+                          <td style={{ fontWeight: 700, color: row.kind === 'ORDER' ? 'var(--color-danger)' : 'var(--color-success)' }}>
+                            {row.kind === 'ORDER' ? '−' : '+'}{formatTZS(row.amount)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </section>
+          <section className="wallet-panel">
+            <div className="wallet-panel-head">
+              <div>
+                <h2>Oda</h2>
+                <p>{orders.length} oda</p>
+              </div>
+              <PanelToggle open={panels.orders} label="oda" onClick={() => togglePanel('orders')} />
+            </div>
+            {panels.orders && (
+              <div className="wallet-panel-body">
+                <div className="table-wrapper">
+                  <table>
+                    <thead><tr><th>Oda</th><th>Jumla</th><th></th></tr></thead>
+                    <tbody>
+                      {orders.length === 0 ? (
+                        <tr><td colSpan={3}><div className="empty-state wallet-empty"><h3>Hakuna oda bado</h3></div></td></tr>
+                      ) : orders.map(order => (
+                        <tr key={order.id}>
+                          <td>
+                            <div style={{ fontWeight: 700 }}>{order.order_number}</div>
+                            <div className="text-sm text-muted">{formatDateTime(order.created_at)}</div>
+                          </td>
+                          <td style={{ fontWeight: 700 }}>{formatTZS(order.total)}</td>
+                          <td><button className="btn btn-ghost btn-sm" type="button" onClick={() => print(order)}><Printer size={14} /> Chapisha</button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
       </div>
 
