@@ -252,7 +252,7 @@ function ActivityModal({ member, onClose }: { member: MemberRow; onClose: () => 
 
 // ─── Main Component ────────────────────────────────────────────────────────
 export function EmployeesPage() {
-  const { activeBusiness, branches } = useAuth()
+  const { activeBusiness, activeBranch, branches } = useAuth()
   const { isAdmin } = usePermissions()
 
   const [members, setMembers] = useState<MemberRow[]>([])
@@ -277,10 +277,16 @@ export function EmployeesPage() {
   const [showConfirmPw, setShowConfirmPw] = useState(false)
   // Forms
   const createForm = useForm<CreateForm>({ defaultValues: { role: 'CASHIER', is_active: true, branch_id: '' } })
+  const [memberPage, setMemberPage] = useState(0)
   const editForm = useForm<EditForm>()
   const passwordForm = useForm<PasswordForm>()
 
-  useEffect(() => { if (activeBusiness) loadMembers() }, [activeBusiness?.id])
+  useEffect(() => {
+    if (activeBusiness && activeBranch) {
+      setMemberPage(0)
+      loadMembers()
+    }
+  }, [activeBusiness?.id, activeBranch?.id])
 
   // When role changes in create form, set default permissions
   const watchCreateRole = createForm.watch('role')
@@ -504,8 +510,12 @@ export function EmployeesPage() {
   }
 
   // Count non-admin workers
-  const workerCount = members.filter(m => m.role !== 'OWNER_ADMIN').length
-  const visibleMembers = roleFilter ? members.filter(m => m.role === roleFilter) : members
+  const branchMembers = members.filter(m => m.role === 'OWNER_ADMIN' || m.branch_id === activeBranch?.id)
+  const workerCount = branchMembers.filter(m => m.role !== 'OWNER_ADMIN').length
+  const visibleMembers = roleFilter ? branchMembers.filter(m => m.role === roleFilter) : branchMembers
+  const memberPageSize = 10
+  const memberPageCount = Math.max(1, Math.ceil(visibleMembers.length / memberPageSize))
+  const pagedMembers = visibleMembers.slice(memberPage * memberPageSize, memberPage * memberPageSize + memberPageSize)
 
   // ─── Render ──────────────────────────────────────────────────────────────
   return (
@@ -515,11 +525,11 @@ export function EmployeesPage() {
         <div>
           <h1 className="page-title">Wafanyakazi</h1>
           <p className="page-subtitle">
-            {loading ? '...' : `${workerCount} mfanyakazi${workerCount !== 1 ? '' : ''} (+ Mmiliki/Admin)`}
+            {loading ? '...' : `${activeBranch?.name ?? 'Tawi'} · ${workerCount} mfanyakazi${workerCount !== 1 ? '' : ''} (+ Mmiliki/Admin)`}
           </p>
         </div>
         {isAdmin && (
-          <button className="btn btn-primary" onClick={() => setCreateModal(true)}>
+          <button className="btn btn-primary" onClick={() => { createForm.reset({ role: 'CASHIER', is_active: true, branch_id: activeBranch?.id ?? '' }); setCreateModal(true) }}>
             <Plus size={16} /> Ongeza Mfanyakazi
           </button>
         )}
@@ -548,12 +558,12 @@ export function EmployeesPage() {
       <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
         {Object.entries(ROLE_LABELS).map(([role, label]) => {
           const active = roleFilter === role
-          const count = members.filter(m => m.role === role).length
+          const count = branchMembers.filter(m => m.role === role).length
           return (
             <button
               key={role}
               type="button"
-              onClick={() => setRoleFilter(active ? null : role)}
+              onClick={() => { setRoleFilter(active ? null : role); setMemberPage(0) }}
               style={{
                 padding: '4px 10px', borderRadius: 100, fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
                 background: active ? roleColors[role] : roleColors[role] + '20',
@@ -598,7 +608,7 @@ export function EmployeesPage() {
                   </div>
                 </td>
               </tr>
-            ) : visibleMembers.map(m => (
+            ) : pagedMembers.map(m => (
               <tr key={m.id} style={{ opacity: m.is_active ? 1 : 0.55 }}>
                 <td>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -696,6 +706,18 @@ export function EmployeesPage() {
           </tbody>
         </table>
       </div>
+
+      {!loading && visibleMembers.length > 0 && (
+        <div className="sales-pager">
+          <button type="button" className="btn btn-secondary" disabled={memberPage === 0} onClick={() => setMemberPage(current => Math.max(0, current - 1))}>
+            Rudi
+          </button>
+          <span>Ukurasa {memberPage + 1} kati ya {memberPageCount} · mistari {visibleMembers.length}</span>
+          <button type="button" className="btn btn-secondary" disabled={memberPage + 1 >= memberPageCount} onClick={() => setMemberPage(current => current + 1)}>
+            Ifuatayo
+          </button>
+        </div>
+      )}
 
       {/* ── CREATE EMPLOYEE MODAL ─────────────────────────────────────── */}
       {createModal && (

@@ -26,6 +26,24 @@ interface LowStockItem {
   branch_name: string
 }
 
+const LIST_PAGE_SIZE = 10
+
+function ListPager({ page, total, onPage }: { page: number; total: number; onPage: (page: number) => void }) {
+  const pageCount = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE))
+  if (total === 0) return null
+  return (
+    <div className="sales-pager dash-pager">
+      <button type="button" className="btn btn-secondary btn-sm" disabled={page === 0} onClick={() => onPage(Math.max(0, page - 1))}>
+        Rudi
+      </button>
+      <span>Ukurasa {page + 1} kati ya {pageCount}</span>
+      <button type="button" className="btn btn-secondary btn-sm" disabled={page + 1 >= pageCount} onClick={() => onPage(page + 1)}>
+        Ifuatayo
+      </button>
+    </div>
+  )
+}
+
 const QUICK_ACTIONS = [
   { label: 'Anza Mauzo', path: '/pos', tone: 'sale' },
   { label: 'Ongeza Bidhaa', path: '/bidhaa', tone: 'stock' },
@@ -43,6 +61,9 @@ export function DashboardPage() {
   const [lowStock, setLowStock] = useState<LowStockItem[]>([])
   const [pendingTransfers, setPendingTransfers] = useState<StockTransfer[]>([])
   const [notifications, setNotifications] = useState<Notification[]>([])
+  const [lowStockPage, setLowStockPage] = useState(0)
+  const [transferPage, setTransferPage] = useState(0)
+  const [noticePage, setNoticePage] = useState(0)
   const [salesPanel, setSalesPanel] = useState<'week' | 'month' | 'profit' | null>(null)
   const [rangeFrom, setRangeFrom] = useState('')
   const [rangeTo, setRangeTo] = useState('')
@@ -123,6 +144,9 @@ export function DashboardPage() {
 
   useEffect(() => {
     if (activeBusiness && activeBranch) {
+      setLowStockPage(0)
+      setTransferPage(0)
+      setNoticePage(0)
       loadDashboard()
     }
   }, [activeBusiness?.id, activeBranch?.id])
@@ -136,7 +160,7 @@ export function DashboardPage() {
     await Promise.all([
       loadKPIs(bizId, branchId, today),
       loadLowStock(bizId, branchId),
-      loadPendingTransfers(bizId),
+      loadPendingTransfers(bizId, branchId),
       loadNotifications(bizId, branchId),
     ])
     setLoading(false)
@@ -235,14 +259,15 @@ export function DashboardPage() {
     setLowStock(items)
   }
 
-  async function loadPendingTransfers(bizId: string) {
+  async function loadPendingTransfers(bizId: string, branchId: string) {
     const { data } = await supabase
       .from('stock_transfers')
       .select('*, from_branch:branches!from_branch_id(name), to_branch:branches!to_branch_id(name)')
       .eq('business_id', bizId)
+      .or(`from_branch_id.eq.${branchId},to_branch_id.eq.${branchId}`)
       .in('status', ['PENDING', 'APPROVED', 'IN_TRANSIT'])
       .order('created_at', { ascending: false })
-      .limit(5)
+      .limit(100)
 
     setPendingTransfers((data as any) ?? [])
   }
@@ -255,7 +280,7 @@ export function DashboardPage() {
       .eq('branch_id', branchId)
       .eq('is_read', false)
       .order('created_at', { ascending: false })
-      .limit(5)
+      .limit(100)
     setNotifications(data ?? [])
   }
 
@@ -388,7 +413,7 @@ export function DashboardPage() {
               <div className="text-sm text-muted" style={{ textAlign: 'center', padding: '20px 0' }}>
                 Stock ipo vizuri kwenye tawi hili
               </div>
-            ) : lowStock.map((item, i) => (
+            ) : lowStock.slice(lowStockPage * LIST_PAGE_SIZE, lowStockPage * LIST_PAGE_SIZE + LIST_PAGE_SIZE).map((item, i) => (
               <div key={i} className="list-row">
                 <div>
                   <div style={{ fontWeight: 650, fontSize: '0.875rem' }}>{item.product_name}</div>
@@ -399,6 +424,7 @@ export function DashboardPage() {
                 </span>
               </div>
             ))}
+            {!loading && <ListPager page={lowStockPage} total={lowStock.length} onPage={setLowStockPage} />}
           </div>
         </div>
 
@@ -418,7 +444,7 @@ export function DashboardPage() {
               <div className="text-sm text-muted" style={{ textAlign: 'center', padding: '20px 0' }}>
                 Hakuna uhamisho unaoendelea
               </div>
-            ) : pendingTransfers.map((t: any) => (
+            ) : pendingTransfers.slice(transferPage * LIST_PAGE_SIZE, transferPage * LIST_PAGE_SIZE + LIST_PAGE_SIZE).map((t: any) => (
               <Link key={t.id} to={`/uhamisho/${t.id}`} className="list-row">
                 <div>
                   <div style={{ fontWeight: 650, fontSize: '0.875rem' }}>
@@ -429,6 +455,7 @@ export function DashboardPage() {
                 <span className={`badge status-${t.status}`}>{TRANSFER_STATUS_LABELS[t.status]}</span>
               </Link>
             ))}
+            {!loading && <ListPager page={transferPage} total={pendingTransfers.length} onPage={setTransferPage} />}
           </div>
         </div>
 
@@ -444,7 +471,7 @@ export function DashboardPage() {
               <div className="text-sm text-muted" style={{ textAlign: 'center', padding: '20px 0' }}>
                 Hakuna arifa mpya
               </div>
-            ) : notifications.map(n => (
+            ) : notifications.slice(noticePage * LIST_PAGE_SIZE, noticePage * LIST_PAGE_SIZE + LIST_PAGE_SIZE).map(n => (
               <div key={n.id} className="list-row" style={{ justifyContent: 'flex-start', gap: 12 }}>
                 <div style={{
                   width: 8, height: 8, background: 'var(--color-brand)', borderRadius: '50%',
@@ -456,6 +483,7 @@ export function DashboardPage() {
                 </div>
               </div>
             ))}
+            <ListPager page={noticePage} total={notifications.length} onPage={setNoticePage} />
           </div>
         </div>
 

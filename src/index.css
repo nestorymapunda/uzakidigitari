@@ -2155,6 +2155,13 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   font-size: 0.875rem;
 }
 
+.dash-pager {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  font-size: 0.78rem;
+}
+
 .month-picker {
   display: flex;
   align-items: center;
