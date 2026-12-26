@@ -2229,8 +2229,23 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   .report-dates,
   .report-dates .form-group,
   .report-dates .form-control { width: 100%; }
-  .report-picker { grid-template-columns: 1fr; }
-  .report-pick { min-height: 52px; }
+  .report-picker {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .report-pick {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 92px;
+    padding: 10px;
+    font-size: 0.78rem;
+  }
+  .report-pick-icon {
+    width: 30px;
+    height: 30px;
+  }
 }
 
 .month-picker {
