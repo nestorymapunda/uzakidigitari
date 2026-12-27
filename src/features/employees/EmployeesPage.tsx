@@ -135,15 +135,22 @@ function PermissionPicker({
             {isExpanded && (
               <div style={{ padding: '4px 12px 8px 36px', display: 'flex', flexDirection: 'column', gap: 4, background: 'var(--color-bg)' }}>
                 {groupPerms.map(perm => (
-                  <label key={perm.key} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: '0.8125rem' }}>
+                  <label key={perm.key} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, cursor: 'pointer', fontSize: '0.8125rem' }}>
                     <input
                       type="checkbox"
                       checked={selected.includes(perm.key)}
                       onChange={() => toggle(perm.key)}
-                      style={{ cursor: 'pointer' }}
+                      style={{ cursor: 'pointer', marginTop: 2 }}
                     />
-                    <span style={{ color: 'var(--color-text)' }}>{perm.label}</span>
-                    <span style={{ color: 'var(--color-text-muted)', fontSize: '0.7rem', fontFamily: 'monospace' }}>{perm.key}</span>
+                    <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                      <span style={{ color: 'var(--color-text)' }}>{perm.label}</span>
+                      {perm.key === 'products.transfer' && (
+                        <span style={{ color: 'var(--color-text-muted)', fontSize: '0.72rem' }}>
+                          Ruhusu kuhamisha bidhaa kutoka tawi moja kwenda jingine
+                        </span>
+                      )}
+                    </span>
+                    <span style={{ color: 'var(--color-text-muted)', fontSize: '0.7rem', fontFamily: 'monospace', marginLeft: 'auto' }}>{perm.key}</span>
                   </label>
                 ))}
               </div>

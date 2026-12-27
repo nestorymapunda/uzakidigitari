@@ -1,6 +1,9 @@
 import { NavLink } from 'react-router-dom'
 import { LayoutDashboard, ShoppingCart, Package, ArrowLeftRight, MoreHorizontal } from 'lucide-react'
 import { useState } from 'react'
+import { useAuth } from '../../contexts/AuthContext'
+import { usePermissions } from '../../hooks/usePermissions'
+import { canAccessPath } from '../../lib/access'
 
 const MAIN_ITEMS = [
   { label: 'Dashibodi', path: '/dashibodi', icon: LayoutDashboard },
@@ -24,6 +27,11 @@ const MORE_ITEMS = [
 
 export function BottomNav() {
   const [moreOpen, setMoreOpen] = useState(false)
+  const { myMembership } = useAuth()
+  const { hasPermission } = usePermissions()
+  const role = myMembership?.role
+  const mainItems = MAIN_ITEMS.filter(item => canAccessPath(role, item.path, hasPermission))
+  const moreItems = MORE_ITEMS.filter(item => canAccessPath(role, item.path, hasPermission))
 
   return (
     <>
@@ -36,7 +44,7 @@ export function BottomNav() {
 
       {moreOpen && (
         <div className="bottom-more-sheet">
-          {MORE_ITEMS.map(item => (
+          {moreItems.map(item => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -51,7 +59,7 @@ export function BottomNav() {
 
       <nav className="bottom-nav">
         <div className="bottom-nav-items">
-          {MAIN_ITEMS.map(item => (
+          {mainItems.map(item => (
             <NavLink
               key={item.path}
               to={item.path}

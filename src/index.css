@@ -2170,6 +2170,9 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   align-items: flex-end;
 }
 
+.mpesa-filters .form-control { min-width: 170px; }
+.mpesa-filters .btn { min-height: 42px; }
+
 .report-picker {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -2228,7 +2231,8 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 @media (max-width: 640px) {
   .report-dates,
   .report-dates .form-group,
-  .report-dates .form-control { width: 100%; }
+  .report-dates .form-control,
+  .mpesa-filters .btn { width: 100%; }
   .report-picker {
     grid-template-columns: 1fr 1fr;
     gap: 8px;

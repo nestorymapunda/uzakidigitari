@@ -50,11 +50,27 @@ export function homeForRole(role?: string | null): string {
   }
 }
 
-export function canAccessPath(role: string | null | undefined, pathname: string): boolean {
+export const TRANSFER_PERMISSIONS = ['products.transfer', 'stock.transfer'] as const
+
+export function canTransferProducts(
+  role: string | null | undefined,
+  hasPermission?: (perm: string) => boolean,
+): boolean {
+  if (role === 'OWNER_ADMIN' || role === 'MANAGER' || role === 'STOREKEEPER') return true
+  if (!hasPermission) return false
+  return TRANSFER_PERMISSIONS.some(permission => hasPermission(permission))
+}
+
+export function canAccessPath(
+  role: string | null | undefined,
+  pathname: string,
+  hasPermission?: (perm: string) => boolean,
+): boolean {
   if (!role) return pathname === '/onboarding' || pathname === '/dashibodi'
   const match = ROUTE_ACCESS
     .filter(route => pathname === route.prefix || pathname.startsWith(route.prefix + '/'))
     .sort((a, b) => b.prefix.length - a.prefix.length)[0]
   if (!match) return role === 'OWNER_ADMIN'
+  if (match.prefix === '/uhamisho') return canTransferProducts(role, hasPermission)
   return match.roles.includes(role as AppRole)
 }

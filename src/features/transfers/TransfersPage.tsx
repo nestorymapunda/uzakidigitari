@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
+import { usePermissions } from '../../hooks/usePermissions'
+import { canTransferProducts } from '../../lib/access'
 import { supabase } from '../../lib/supabase'
 import { formatDateTime, TRANSFER_STATUS_LABELS } from '../../lib/utils'
 import { Plus, X, ArrowLeftRight } from 'lucide-react'
@@ -74,7 +76,9 @@ function ProductSearch({
 }
 
 export function TransfersPage() {
-  const { user, profile, activeBusiness, branches } = useAuth()
+  const { user, profile, activeBusiness, branches, myMembership } = useAuth()
+  const { hasPermission } = usePermissions()
+  const canTransfer = canTransferProducts(myMembership?.role, hasPermission)
   const [transfers, setTransfers] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
@@ -126,6 +130,10 @@ export function TransfersPage() {
   }
 
   async function onSubmit(data: TransferForm) {
+    if (!canTransfer) {
+      toast.error('Huna ruhusa ya kuhamisha bidhaa kati ya matawi')
+      return
+    }
     if (data.from_branch_id === data.to_branch_id) {
       toast.error('Tawi la chanzo na lengwa lazima vitofautiane')
       return
@@ -240,9 +248,11 @@ export function TransfersPage() {
           <h1 className="page-title">Uhamisho wa Bidhaa</h1>
           <p className="page-subtitle">Simamia uhamisho wa bidhaa kati ya matawi</p>
         </div>
-        <button className="btn btn-primary" onClick={() => { reset(); setModalOpen(true) }}>
-          <Plus size={16} /> Omba Uhamisho
-        </button>
+        {canTransfer && (
+          <button className="btn btn-primary" onClick={() => { reset(); setModalOpen(true) }}>
+            <Plus size={16} /> Omba Uhamisho
+          </button>
+        )}
       </div>
 
       {/* Status filter */}

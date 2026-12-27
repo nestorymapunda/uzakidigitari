@@ -5,6 +5,8 @@ import {
   Bell, Settings, GitBranch, ClipboardList, LogOut, ChevronDown, MessageCircle, Wallet, Percent, HandCoins
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
+import { usePermissions } from '../../hooks/usePermissions'
+import { canAccessPath } from '../../lib/access'
 import { BrandMark } from '../BrandMark'
 import { useState } from 'react'
 import { BUSINESS_TYPE_LABELS, ROLE_LABELS } from '../../lib/utils'
@@ -41,6 +43,7 @@ const NAV_ITEMS = [
 
 export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }) {
   const { activeBusiness, businesses, myMembership, switchBusiness, signOut } = useAuth()
+  const { hasPermission } = usePermissions()
   const navigate = useNavigate()
   const [bizMenuOpen, setBizMenuOpen] = useState(false)
   const userRole = myMembership?.role ?? ''
@@ -125,7 +128,11 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
           if ('section' in item) {
             return <div key={i} className="sidebar-section-label">{item.section}</div>
           }
-          const allowed = !!userRole && (item.roles?.includes(userRole) ?? true)
+          const allowed = !!userRole && (
+            item.path === '/uhamisho'
+              ? canAccessPath(userRole, '/uhamisho', hasPermission)
+              : (item.roles?.includes(userRole) ?? true)
+          )
           if (!allowed) return null
           const Icon = item.icon
           return (

@@ -24,6 +24,22 @@ interface ReconcileForm {
   notes: string
 }
 
+function localDay(value = new Date()) {
+  const year = value.getFullYear()
+  const month = String(value.getMonth() + 1).padStart(2, '0')
+  const day = String(value.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function monthBounds(month: string) {
+  const [year, monthNumber] = month.split('-').map(Number)
+  const lastDay = new Date(year, monthNumber, 0).getDate()
+  return {
+    start: `${month}-01`,
+    end: `${month}-${String(lastDay).padStart(2, '0')}`,
+  }
+}
+
 export function MpesaPage() {
   const { activeBusiness, activeBranch, user } = useAuth()
   const [transactions, setTransactions] = useState<MpesaTransaction[]>([])
@@ -34,11 +50,14 @@ export function MpesaPage() {
   const [activeTab, setActiveTab] = useState<'txns' | 'reconcile'>('txns')
   const [txnPage, setTxnPage] = useState(0)
   const [recPage, setRecPage] = useState(0)
+  const today = localDay()
+  const [month, setMonth] = useState(today.slice(0, 7))
+  const [selectedDate, setSelectedDate] = useState(today)
 
   const txnForm = useForm<TxnForm>({ defaultValues: { direction: 'DEPOSIT', amount: 0 } })
   const recForm = useForm<ReconcileForm>({ defaultValues: { cash_amount: 0, float_amount: 0, vouchers_amount: 0, other_amount: 0, commission: 0 } })
-
-  const today = new Date().toISOString().split('T')[0]
+  const bounds = monthBounds(month)
+  const periodLabel = selectedDate ? formatDate(selectedDate) : `Mwezi ${month}`
 
   useEffect(() => {
     if (activeBusiness && activeBranch) {
@@ -46,19 +65,33 @@ export function MpesaPage() {
       setRecPage(0)
       loadData()
     }
-  }, [activeBusiness?.id, activeBranch?.id])
+  }, [activeBusiness?.id, activeBranch?.id, month, selectedDate])
+
+  function changeMonth(nextMonth: string) {
+    setMonth(nextMonth)
+    setSelectedDate(current => (current && current.startsWith(nextMonth) ? current : ''))
+  }
 
   async function loadData() {
     setLoading(true)
+    const nextBounds = monthBounds(month)
+    const startDay = selectedDate || nextBounds.start
+    const endDay = selectedDate || nextBounds.end
+    const start = new Date(`${startDay}T00:00:00`)
+    const end = new Date(`${endDay}T23:59:59.999`)
     const [txns, recs] = await Promise.all([
       supabase.from('mpesa_transactions')
         .select('*')
         .eq('branch_id', activeBranch!.id)
+        .gte('created_at', start.toISOString())
+        .lte('created_at', end.toISOString())
         .order('created_at', { ascending: false })
         .limit(500),
       supabase.from('till_reconciliations')
         .select('*')
         .eq('branch_id', activeBranch!.id)
+        .gte('business_date', startDay)
+        .lte('business_date', endDay)
         .order('business_date', { ascending: false })
         .limit(500),
     ])
@@ -107,16 +140,16 @@ export function MpesaPage() {
     loadData()
   }
 
-  const todayDeposits = transactions.filter(t => t.created_at.startsWith(today) && t.direction === 'DEPOSIT').reduce((s, t) => s + Number(t.amount), 0)
-  const todayWithdrawals = transactions.filter(t => t.created_at.startsWith(today) && t.direction === 'WITHDRAWAL').reduce((s, t) => s + Number(t.amount), 0)
-  const todayBalance = todayDeposits - todayWithdrawals
+  const periodDeposits = transactions.filter(t => t.direction === 'DEPOSIT').reduce((s, t) => s + Number(t.amount), 0)
+  const periodWithdrawals = transactions.filter(t => t.direction === 'WITHDRAWAL').reduce((s, t) => s + Number(t.amount), 0)
+  const periodBalance = periodDeposits - periodWithdrawals
 
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">M-Pesa</h1>
-          <p className="page-subtitle">{activeBranch?.name} · Leo: {formatDate(today)}</p>
+          <p className="page-subtitle">{activeBranch?.name} · {periodLabel}</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-secondary" onClick={() => setReconcileModal(true)}>
@@ -142,21 +175,54 @@ export function MpesaPage() {
       <div className="kpi-grid" style={{ marginBottom: 24 }}>
         <div className="kpi-card">
           <div className="kpi-icon" style={{ background: '#0A5C45' }}><TrendingDown size={18} /></div>
-          <div className="kpi-label">Ziliwekwa Leo</div>
-          <div className="kpi-value">{formatTZS(todayDeposits)}</div>
+          <div className="kpi-label">Ziliwekwa</div>
+          <div className="kpi-value">{formatTZS(periodDeposits)}</div>
         </div>
         <div className="kpi-card">
           <div className="kpi-icon" style={{ background: '#DC2626' }}><TrendingUp size={18} /></div>
-          <div className="kpi-label">Ziliotolewa Leo</div>
-          <div className="kpi-value">{formatTZS(todayWithdrawals)}</div>
+          <div className="kpi-label">Ziliotolewa</div>
+          <div className="kpi-value">{formatTZS(periodWithdrawals)}</div>
         </div>
         <div className="kpi-card">
           <div className="kpi-icon" style={{ background: '#2563EB' }}><Smartphone size={18} /></div>
-          <div className="kpi-label">Salio la Leo</div>
-          <div className="kpi-value" style={{ color: todayBalance >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
-            {formatTZS(todayBalance)}
+          <div className="kpi-label">Salio</div>
+          <div className="kpi-value" style={{ color: periodBalance >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
+            {formatTZS(periodBalance)}
           </div>
         </div>
+      </div>
+
+      <div className="report-dates mpesa-filters">
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label className="form-label" htmlFor="mpesa-month" style={{ marginBottom: 4 }}>Mwezi</label>
+          <input
+            id="mpesa-month"
+            className="form-control"
+            type="month"
+            value={month}
+            onChange={event => { if (event.target.value) changeMonth(event.target.value) }}
+          />
+        </div>
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label className="form-label" htmlFor="mpesa-date" style={{ marginBottom: 4 }}>Tarehe</label>
+          <input
+            id="mpesa-date"
+            className="form-control"
+            type="date"
+            min={bounds.start}
+            max={bounds.end}
+            value={selectedDate}
+            onChange={event => setSelectedDate(event.target.value)}
+          />
+        </div>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => setSelectedDate('')}
+          disabled={!selectedDate}
+        >
+          Siku zote za mwezi
+        </button>
       </div>
 
       {/* Tabs */}
@@ -191,7 +257,7 @@ export function MpesaPage() {
                   <td colSpan={5}>
                     <div className="empty-state" style={{ padding: '32px 0' }}>
                       <div className="empty-state-icon"><Smartphone size={28} /></div>
-                      <h3>Hakuna miamala bado</h3>
+                      <h3>Hakuna miamala kwa kipindi hiki</h3>
                     </div>
                   </td>
                 </tr>
@@ -240,8 +306,8 @@ export function MpesaPage() {
                 <tr>
                   <td colSpan={8}>
                     <div className="empty-state" style={{ padding: '32px 0' }}>
-                      <h3>Hakuna hesabu za siku bado</h3>
-                      <p>Bonyeza "Hesabu ya Siku" kuanza</p>
+                      <h3>Hakuna hesabu za siku kwa kipindi hiki</h3>
+                      <p>Chagua mwezi au tarehe nyingine, au bonyeza "Hesabu ya Siku" kurekodi leo</p>
                     </div>
                   </td>
                 </tr>

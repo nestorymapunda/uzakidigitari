@@ -23,6 +23,7 @@ export const ALL_PERMISSIONS = [
   { key: 'products.delete',    label: 'Futa Bidhaa',             group: 'Bidhaa' },
   { key: 'products.price',     label: 'Badilisha Bei ya Bidhaa', group: 'Bidhaa' },
   { key: 'products.cost',      label: 'Angalia/Hariri Bei ya Ununuzi', group: 'Bidhaa' },
+  { key: 'products.transfer',  label: 'Hamisha bidhaa kati ya matawi', group: 'Bidhaa' },
 
   // Stock / Inventory
   { key: 'stock.view',         label: 'Angalia Stock',           group: 'Stock' },
@@ -99,7 +100,7 @@ export const PERMISSION_GROUPS = [...new Set(ALL_PERMISSIONS.map(p => p.group))]
 export const DEFAULT_PERMISSIONS_BY_ROLE: Record<string, string[]> = {
   MANAGER: [
     'sales.view', 'sales.create', 'sales.edit', 'sales.cancel', 'sales.reprint', 'sales.refund', 'sales.discount',
-    'products.view', 'products.create', 'products.edit', 'products.price',
+    'products.view', 'products.create', 'products.edit', 'products.price', 'products.transfer',
     'stock.view', 'stock.create', 'stock.edit', 'stock.adjust', 'stock.transfer', 'stock.count',
     'customers.view', 'customers.create', 'customers.edit',
     'expenses.view', 'expenses.create', 'expenses.edit',
@@ -126,7 +127,7 @@ export const DEFAULT_PERMISSIONS_BY_ROLE: Record<string, string[]> = {
     'mpesa.view', 'mpesa.create',
   ],
   STOREKEEPER: [
-    'products.view', 'products.create', 'products.edit',
+    'products.view', 'products.create', 'products.edit', 'products.transfer',
     'stock.view', 'stock.create', 'stock.edit', 'stock.adjust', 'stock.transfer', 'stock.count',
     'customers.view',
     'suppliers.view', 'suppliers.purchase',

@@ -1,13 +1,15 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { canAccessPath, homeForRole } from '../../lib/access'
+import { usePermissions } from '../../hooks/usePermissions'
 import { BrandMark } from '../BrandMark'
 
 export function AuthGuard() {
   const { user, loading, businesses, myMembership, signOut } = useAuth()
+  const { hasPermission, loading: permissionsLoading } = usePermissions()
   const location = useLocation()
 
-  if (loading) {
+  if (loading || (user && permissionsLoading && location.pathname.startsWith('/uhamisho'))) {
     return (
       <div style={{
         minHeight: '100vh',
@@ -62,7 +64,7 @@ export function AuthGuard() {
     return <Navigate to={home} replace />
   }
 
-  if (role && location.pathname !== '/onboarding' && !canAccessPath(role, location.pathname)) {
+  if (role && location.pathname !== '/onboarding' && !canAccessPath(role, location.pathname, hasPermission)) {
     return <Navigate to={home} replace />
   }
 
