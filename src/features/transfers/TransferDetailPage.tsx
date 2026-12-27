@@ -28,6 +28,7 @@ export function TransferDetailPage() {
   const canReceive = !!transfer
     && activeBranch?.id === transfer.to_branch_id
     && canTransferProducts(role, hasPermission)
+  const canReject = canApprove || (transfer?.status === 'IN_TRANSIT' && canReceive)
 
   useEffect(() => { if (id) loadTransfer() }, [id])
 
@@ -71,7 +72,7 @@ export function TransferDetailPage() {
   }
 
   async function reject() {
-    if (!confirm('Una uhakika wa kukataa uhamisho huu?')) return
+    if (!confirm('Kataa uhamisho huu? Bidhaa na stock za matawi yote zitabaki kama zilivyo.')) return
     advance('REJECTED')
   }
 
@@ -164,23 +165,50 @@ export function TransferDetailPage() {
             </div>
           )}
           {transfer.status === 'APPROVED' && canApprove && (
-            <button className="btn btn-primary" disabled={actionLoading} onClick={() => advance('IN_TRANSIT')}>
-              <Send size={16} /> Tuma Bidhaa (Njiani)
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button className="btn btn-primary" disabled={actionLoading} onClick={() => advance('IN_TRANSIT')}>
+                <Send size={16} /> Tuma Bidhaa (Njiani)
+              </button>
+              <button className="btn btn-danger" disabled={actionLoading} onClick={reject}>
+                <X size={16} /> Kataa
+              </button>
+            </div>
           )}
           {transfer.status === 'IN_TRANSIT' && canReceive && (
-            <button className="btn btn-primary" disabled={actionLoading} onClick={() => setReceiveModal(true)}>
-              <PackageCheck size={16} /> Thibitisha Upokelewa
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button className="btn btn-primary" disabled={actionLoading} onClick={() => setReceiveModal(true)}>
+                <PackageCheck size={16} /> Thibitisha Upokelewa
+              </button>
+              {canReject && (
+                <button className="btn btn-danger" disabled={actionLoading} onClick={reject}>
+                  <X size={16} /> Kataa
+                </button>
+              )}
+            </div>
+          )}
+          {transfer.status === 'IN_TRANSIT' && !canReceive && canReject && (
+            <button className="btn btn-danger" disabled={actionLoading} onClick={reject}>
+              <X size={16} /> Kataa
             </button>
           )}
           {transfer.status === 'IN_TRANSIT' && !canReceive && (
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-              Badili tawi kuwa {transfer.to_branch?.name} ili kuthibitisha upokeaji. Baada ya uthibitisho, mtumaji na mpokeaji wataona mabadiliko.
+            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 10 }}>
+              Badili tawi kuwa {transfer.to_branch?.name} ili kuthibitisha upokeaji. Bidhaa na stock hazibadiliki mpaka hatua hii ya mwisho.
             </p>
           )}
-          {['RECEIVED', 'REJECTED'].includes(transfer.status) && (
+          {!['RECEIVED', 'REJECTED'].includes(transfer.status) && (
+            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.8125rem', marginTop: 12 }}>
+              Kukataa au kuacha bila uthibitisho wa mwisho hakuondoi wala kuongeza bidhaa kwenye tawi lolote.
+            </p>
+          )}
+          {transfer.status === 'RECEIVED' && (
             <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-              Uhamisho huu umekamilika — hakuna vitendo zaidi vinavyohitajika.
+              Uhamisho umethibitishwa. Stock ya tawi la kutoka imepungua, na stock ya tawi lengwa imeongezwa.
+            </p>
+          )}
+          {transfer.status === 'REJECTED' && (
+            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              Uhamisho umekataliwa. Hakuna bidhaa wala stock iliyobadilika kwenye matawi yote.
             </p>
           )}
         </div>
@@ -237,7 +265,7 @@ export function TransferDetailPage() {
             <form onSubmit={handleSubmit(onReceiveSubmit)}>
               <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-                  Weka kiasi halisi kilichopokelewa. Ikiwa tofauti na kilichotumwa, toa sababu.
+                  Hatua hii ndiyo inayopunguza stock ya tawi la kutoka na kuongeza stock ya tawi hili. Weka kiasi halisi kilichopokelewa.
                 </p>
                 {transfer.items?.map((item: any, i: number) => (
                   <div key={item.id} className="form-group">

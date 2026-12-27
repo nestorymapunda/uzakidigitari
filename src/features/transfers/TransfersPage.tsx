@@ -360,6 +360,9 @@ export function TransfersPage() {
                   </div>
                 </div>
 
+                <p style={{ color: 'var(--color-text-muted)', fontSize: '0.8125rem', margin: 0 }}>
+                  Ombi hili halibadilishi bidhaa wala stock. Mabadiliko yanafanyika tu baada ya tawi lengwa kuthibitisha upokeaji.
+                </p>
                 <div className="form-group">
                   <label className="form-label">Sababu ya uhamisho *</label>
                   <input className="form-control" placeholder="Mfano: Tawi B linahitaji stoo"
