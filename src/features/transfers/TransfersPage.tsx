@@ -8,7 +8,7 @@ import { Plus, X, ArrowLeftRight } from 'lucide-react'
 import { useForm, useFieldArray } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import { Link } from 'react-router-dom'
-import type { Product } from '../../lib/types'
+import type { Branch, Product } from '../../lib/types'
 import { ListPager, pageRows } from '../../components/ListPager'
 
 interface TransferForm {
@@ -76,10 +76,11 @@ function ProductSearch({
 }
 
 export function TransfersPage() {
-  const { user, profile, activeBusiness, branches, myMembership } = useAuth()
+  const { user, profile, activeBusiness, activeBranch, myMembership } = useAuth()
   const { hasPermission } = usePermissions()
   const canTransfer = canTransferProducts(myMembership?.role, hasPermission)
   const [transfers, setTransfers] = useState<any[]>([])
+  const [transferBranches, setTransferBranches] = useState<Branch[]>([])
   const [loading, setLoading] = useState(true)
   const [modalOpen, setModalOpen] = useState(false)
   const [products, setProducts] = useState<StockedProduct[]>([])
@@ -94,13 +95,31 @@ export function TransfersPage() {
   const fromBranchId = watch('from_branch_id')
 
   useEffect(() => {
-    if (activeBusiness) loadTransfers()
+    if (activeBusiness) {
+      loadTransfers()
+      loadTransferBranches()
+    }
   }, [activeBusiness?.id])
 
   useEffect(() => {
     if (fromBranchId) loadProducts(fromBranchId)
     else setProducts([])
   }, [fromBranchId])
+
+  async function loadTransferBranches() {
+    const { data, error } = await supabase
+      .from('branches')
+      .select('*')
+      .eq('business_id', activeBusiness!.id)
+      .eq('is_active', true)
+      .order('name')
+    if (error) {
+      toast.error('Imeshindwa kupakia matawi ya uhamisho')
+      setTransferBranches([])
+      return
+    }
+    setTransferBranches(data ?? [])
+  }
 
   async function loadTransfers() {
     setLoading(true)
@@ -201,8 +220,8 @@ export function TransfersPage() {
         })))
       if (itemErr) throw itemErr
 
-      const fromName = branches.find(branch => branch.id === data.from_branch_id)?.name ?? ''
-      const toName = branches.find(branch => branch.id === data.to_branch_id)?.name ?? ''
+      const fromName = transferBranches.find(branch => branch.id === data.from_branch_id)?.name ?? ''
+      const toName = transferBranches.find(branch => branch.id === data.to_branch_id)?.name ?? ''
       const actor = profile?.full_name || 'Mtumiaji'
       const itemText = data.items.map(item => {
         const stocked = products.find(product => product.id === item.product_id)
@@ -249,7 +268,15 @@ export function TransfersPage() {
           <p className="page-subtitle">Simamia uhamisho wa bidhaa kati ya matawi</p>
         </div>
         {canTransfer && (
-          <button className="btn btn-primary" onClick={() => { reset(); setModalOpen(true) }}>
+          <button className="btn btn-primary" onClick={() => {
+            reset({
+              from_branch_id: activeBranch?.id ?? '',
+              to_branch_id: '',
+              reason: '',
+              items: [{ product_id: '', quantity_sent: 1 }],
+            })
+            setModalOpen(true)
+          }}>
             <Plus size={16} /> Omba Uhamisho
           </button>
         )}
@@ -319,7 +346,7 @@ export function TransfersPage() {
                     <label className="form-label">Kutoka Tawi *</label>
                     <select className="form-control" {...register('from_branch_id', { required: 'Chagua tawi' })}>
                       <option value="">-- Chagua --</option>
-                      {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      {transferBranches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                     </select>
                     {errors.from_branch_id && <span className="form-error">{errors.from_branch_id.message}</span>}
                   </div>
@@ -327,7 +354,7 @@ export function TransfersPage() {
                     <label className="form-label">Kwenda Tawi *</label>
                     <select className="form-control" {...register('to_branch_id', { required: 'Chagua tawi' })}>
                       <option value="">-- Chagua --</option>
-                      {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
+                      {transferBranches.filter(b => b.id !== fromBranchId).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                     </select>
                     {errors.to_branch_id && <span className="form-error">{errors.to_branch_id.message}</span>}
                   </div>

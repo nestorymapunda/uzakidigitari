@@ -27,17 +27,21 @@ function NotificationCard({
   onDelete: () => void
 }) {
   const startX = useRef<number | null>(null)
+  const offsetRef = useRef(0)
   const [offset, setOffset] = useState(0)
 
+  function setSwipe(next: number) {
+    offsetRef.current = next
+    setOffset(next)
+  }
+
   return (
-    <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 'var(--radius-md)' }}>
-      <div style={{
-        position: 'absolute', inset: 0, background: '#b91c1c', color: '#fff',
-        display: 'flex', alignItems: 'center', paddingLeft: 16, fontWeight: 700,
-      }}>
+    <div className="notif-swipe">
+      <div className={`notif-swipe-action ${offset < 0 ? 'is-left' : 'is-right'}`}>
         Futa
       </div>
       <div
+        className="notif-swipe-card"
         style={{
           display: 'flex', gap: 14, alignItems: 'flex-start',
           padding: 16, borderRadius: 'var(--radius-md)',
@@ -57,18 +61,19 @@ function NotificationCard({
         onPointerMove={event => {
           if (startX.current == null) return
           const delta = event.clientX - startX.current
-          setOffset(delta > 0 ? Math.min(delta, 140) : 0)
+          setSwipe(Math.max(-140, Math.min(140, delta)))
         }}
         onPointerUp={() => {
           const started = startX.current != null
-          if (offset > 80) onDelete()
-          else if (started && offset < 8) onOpen()
+          const moved = offsetRef.current
+          if (Math.abs(moved) > 80) onDelete()
+          else if (started && Math.abs(moved) < 8) onOpen()
           startX.current = null
-          setOffset(0)
+          setSwipe(0)
         }}
         onPointerCancel={() => {
           startX.current = null
-          setOffset(0)
+          setSwipe(0)
         }}
       >
         <span style={{ fontSize: '1.25rem', flexShrink: 0 }}>{NOTIF_ICONS[n.type] ?? '🔔'}</span>
@@ -90,8 +95,14 @@ function NotificationCard({
             <Check size={16} />
           </button>
         )}
-        <button className="btn btn-ghost btn-sm btn-icon" onClick={onDelete}
-          title="Futa arifa" style={{ flexShrink: 0, color: 'var(--color-danger)' }}>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm btn-icon"
+          onClick={event => { event.stopPropagation(); onDelete() }}
+          title="Futa arifa"
+          aria-label="Futa arifa"
+          style={{ flexShrink: 0, color: 'var(--color-danger)' }}
+        >
           <Trash2 size={16} />
         </button>
       </div>
@@ -226,7 +237,17 @@ export function NotificationsPage() {
         <div className="message-reader">
           {selected ? (
             <>
-              <button type="button" className="message-back" onClick={() => setSelectedId(null)}>Rudi</button>
+              <div className="notif-reader-bar">
+                <button type="button" className="message-back" onClick={() => setSelectedId(null)}>Rudi</button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => removeNotification(selected.id)}
+                  style={{ color: 'var(--color-danger)' }}
+                >
+                  <Trash2 size={15} /> Futa
+                </button>
+              </div>
               <div className="message-reader-kicker">{NOTIF_LABELS[selected.type] ?? selected.type}</div>
               <div className="message-reader-time">{formatDateTime(selected.created_at)}</div>
               <div className="chat-bubbles">

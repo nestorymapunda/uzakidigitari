@@ -1814,6 +1814,33 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   padding: 10px;
 }
 
+.notif-swipe {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.notif-swipe-action {
+  position: absolute;
+  inset: 0;
+  background: #b91c1c;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  padding: 0 16px;
+}
+
+.notif-swipe-action.is-right { justify-content: flex-start; }
+.notif-swipe-action.is-left { justify-content: flex-end; }
+
+.notif-reader-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .message-reader,
 .chat-thread {
   display: flex;
