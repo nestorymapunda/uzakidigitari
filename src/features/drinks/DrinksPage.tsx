@@ -533,24 +533,30 @@ export function DrinksPage() {
       )}
 
       {!recordPage && (
-      <div className="drink-cats">
-        {CATEGORIES.map(item => {
-          const remaining = products.filter(product => product.category === item.key).reduce((sum, product) => sum + Math.max(0, product.remaining), 0)
-          return (
-            <button key={item.key} type="button" className="drink-cat" onClick={() => openStock(item.key)}>
-              <span>{item.label}</span>
-              <strong>{remaining} vipande</strong>
-              <small>Fungua stock · ongeza au ondoa</small>
-            </button>
-          )
-        })}
-      </div>
+      <section className="drink-stock-box">
+        <div className="drink-stock-box-head">
+          <h2>Stock ya vinywaji</h2>
+          <p>Fungua kadi kuongeza au kuondoa stock</p>
+        </div>
+        <div className="drink-cats">
+          {CATEGORIES.map(item => {
+            const remaining = products.filter(product => product.category === item.key).reduce((sum, product) => sum + Math.max(0, product.remaining), 0)
+            return (
+              <button key={item.key} type="button" className={`drink-cat drink-tone-${item.key.toLowerCase()}`} onClick={() => openStock(item.key)}>
+                <span>{item.label}</span>
+                <strong>{remaining} vipande</strong>
+                <small>Fungua stock · ongeza au ondoa</small>
+              </button>
+            )
+          })}
+        </div>
+      </section>
       )}
 
       {!recordPage && (
         <div className="drink-records">
           {RECORD_PAGES.map(item => (
-            <button key={item.path} type="button" className="drink-record-btn" onClick={() => navigate(`/vinywaji/${item.path}`)}>
+            <button key={item.path} type="button" className={`drink-record-btn drink-tone-${item.path}`} onClick={() => navigate(`/vinywaji/${item.path}`)}>
               <span>{item.title}</span>
               <small>{item.note}</small>
             </button>

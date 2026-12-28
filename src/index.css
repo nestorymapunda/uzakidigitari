@@ -2481,11 +2481,29 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   gap: 12px;
   margin-bottom: 16px;
 }
+.drink-stock-box {
+  border: 3px solid #0A5C45;
+  border-radius: 16px;
+  background: #F4FBF8;
+  padding: 14px;
+  margin-bottom: 16px;
+  box-shadow: 0 0 0 1px rgba(10, 92, 69, 0.08);
+}
+.drink-stock-box-head { margin-bottom: 12px; }
+.drink-stock-box-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  color: #063D2E;
+}
+.drink-stock-box-head p {
+  margin: 4px 0 0;
+  color: #3D4A5C;
+  font-size: 0.82rem;
+}
 .drink-cats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  margin-bottom: 16px;
 }
 .drink-records {
   display: grid;
@@ -2493,34 +2511,40 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   gap: 10px;
   margin-bottom: 16px;
 }
-.drink-record-btn {
-  text-align: left;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-  padding: 14px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.drink-record-btn span { font-weight: 700; color: var(--color-text); }
-.drink-record-btn small { color: var(--color-text-muted); }
-.drink-back { margin-bottom: 12px; }
+.drink-record-btn,
 .drink-cat {
   text-align: left;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
+  border: 2px solid transparent;
+  border-radius: 14px;
   padding: 14px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(12, 18, 34, 0.08);
 }
-.drink-cat span { font-weight: 700; color: var(--color-text); }
-.drink-cat strong { color: var(--color-brand); font-size: 1.05rem; }
-.drink-cat small { color: var(--color-text-muted); }
+.drink-record-btn span,
+.drink-cat span { font-weight: 700; color: #fff; }
+.drink-record-btn small,
+.drink-cat small { color: rgba(255, 255, 255, 0.86); }
+.drink-cat strong { color: #fff; font-size: 1.05rem; }
+.drink-record-btn:hover,
+.drink-cat:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.drink-tone-soda { background: #0A5C45; border-color: #063D2E; }
+.drink-tone-water_large { background: #1D4ED8; border-color: #1E3A8A; }
+.drink-tone-water_small { background: #0F766E; border-color: #115E59; }
+.drink-tone-takeaway_small { background: #B45309; border-color: #92400E; }
+.drink-tone-takeaway_large { background: #C2410C; border-color: #9A3412; }
+.drink-tone-other { background: #4338CA; border-color: #3730A3; }
+.drink-tone-jedwali { background: #0F3D4C; border-color: #0B2C37; }
+.drink-tone-kuongeza-stock { background: #15803D; border-color: #166534; }
+.drink-tone-kuondoa-stock { background: #B45309; border-color: #92400E; }
+.drink-tone-mauzo { background: #1D4ED8; border-color: #1E3A8A; }
+.drink-tone-oda { background: #6D28D9; border-color: #5B21B6; }
+.drink-tone-deni { background: #BE185D; border-color: #9D174D; }
+.drink-tone-vilivyoharibika { background: #B91C1C; border-color: #991B1B; }
+.drink-back { margin-bottom: 12px; }
 .drink-note, .drink-warn {
   margin: 0;
   font-size: 0.8125rem;
@@ -2561,7 +2585,8 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   .drink-kpis .kpi-value { font-size: 1.05rem; }
   .drink-kpis .kpi-label,
   .drink-kpis .kpi-change,
-  .drink-cat small { font-size: 0.7rem; line-height: 1.35; }
+  .drink-cat small,
+  .drink-record-btn small { font-size: 0.7rem; line-height: 1.35; }
   .drink-cat strong { font-size: 0.92rem; }
   .drink-page .table-wrapper { margin: 0; }
   .drink-page table { min-width: 640px; }
