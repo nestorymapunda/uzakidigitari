@@ -2487,6 +2487,26 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   gap: 10px;
   margin-bottom: 16px;
 }
+.drink-records {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.drink-record-btn {
+  text-align: left;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.drink-record-btn span { font-weight: 700; color: var(--color-text); }
+.drink-record-btn small { color: var(--color-text-muted); }
+.drink-back { margin-bottom: 12px; }
 .drink-cat {
   text-align: left;
   border: 1px solid var(--color-border);
@@ -2523,7 +2543,7 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 
 @media (max-width: 900px) {
   .drink-kpis { grid-template-columns: 1fr 1fr; }
-  .drink-cats { grid-template-columns: 1fr 1fr; }
+  .drink-cats, .drink-records { grid-template-columns: 1fr 1fr; }
 }
 
 @media (max-width: 640px) {
@@ -2535,9 +2555,9 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   .drink-actions .drink-month,
   .drink-actions .btn-primary { grid-column: 1 / -1; }
   .drink-actions .btn { width: 100%; justify-content: center; }
-  .drink-kpis, .drink-cats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .drink-kpis, .drink-cats, .drink-records { grid-template-columns: 1fr 1fr; gap: 10px; }
   .drink-kpis .kpi-card,
-  .drink-cat { padding: 12px; }
+  .drink-cat, .drink-record-btn { padding: 12px; }
   .drink-kpis .kpi-value { font-size: 1.05rem; }
   .drink-kpis .kpi-label,
   .drink-kpis .kpi-change,

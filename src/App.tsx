@@ -76,6 +76,7 @@ export default function App() {
               <Route path="/pos" element={<PosPage />} />
               <Route path="/wallet" element={<WalletPage />} />
               <Route path="/vinywaji" element={<DrinksPage />} />
+              <Route path="/vinywaji/:section" element={<DrinksPage />} />
               <Route path="/risiti" element={<ReceiptsPage />} />
               <Route path="/risiti-za-deni" element={<MonthReceiptsPage kind="deni" />} />
               <Route path="/risiti-za-punguzo" element={<MonthReceiptsPage kind="punguzo" />} />

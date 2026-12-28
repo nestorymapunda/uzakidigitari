@@ -46,6 +46,7 @@ export const ALL_PERMISSIONS = [
   { key: 'drinks.deni',        label: 'Rekodi na lipa deni la vinywaji', group: 'Vinywaji' },
   { key: 'drinks.wallet',      label: 'Simamia wallet ya soda',  group: 'Vinywaji' },
   { key: 'drinks.order',       label: 'Fanya oda ya vinywaji',   group: 'Vinywaji' },
+  { key: 'drinks.damage',      label: 'Rekodi vinywaji vilivyoharibika', group: 'Vinywaji' },
 
   // Branches, audit, chat, notifications
   { key: 'branches.view',      label: 'Angalia Matawi',          group: 'Matawi' },
@@ -187,7 +188,7 @@ export const DEFAULT_PERMISSIONS_BY_ROLE: Record<string, string[]> = {
     'cash.view', 'cash.manage',
     'wallet.view', 'wallet.deposit', 'wallet.order', 'wallet.savings',
     'receipts.view', 'receipts.deni', 'receipts.discount',
-    'drinks.view', 'drinks.stock', 'drinks.sales', 'drinks.deni', 'drinks.wallet', 'drinks.order',
+    'drinks.view', 'drinks.stock', 'drinks.sales', 'drinks.deni', 'drinks.wallet', 'drinks.order', 'drinks.damage',
     'branches.view', 'chat.view', 'notifications.view',
     'settings.view',
   ],
@@ -212,7 +213,7 @@ export const DEFAULT_PERMISSIONS_BY_ROLE: Record<string, string[]> = {
     'mpesa.view', 'mpesa.create',
     'wallet.view', 'wallet.deposit', 'wallet.order',
     'receipts.view', 'receipts.deni', 'receipts.discount',
-    'drinks.view', 'drinks.stock', 'drinks.sales', 'drinks.deni',
+    'drinks.view', 'drinks.stock', 'drinks.sales', 'drinks.deni', 'drinks.damage',
     'chat.view', 'notifications.view',
   ],
   STOREKEEPER: [
