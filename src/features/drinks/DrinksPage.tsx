@@ -9,6 +9,7 @@ import toast from 'react-hot-toast'
 type Category = 'SODA' | 'WATER_LARGE' | 'WATER_SMALL' | 'TAKEAWAY_SMALL' | 'TAKEAWAY_LARGE' | 'OTHER'
 type PackKind = 'CRETE' | 'CARTON' | 'ONE'
 type Modal = 'stock' | 'sale' | 'wallet' | 'order' | null
+type StockAction = 'add' | 'remove'
 
 interface StockRow {
   id: string
@@ -121,6 +122,7 @@ export function DrinksPage() {
   })
 
   const [category, setCategory] = useState<Category>('SODA')
+  const [stockAction, setStockAction] = useState<StockAction>('add')
   const [otherName, setOtherName] = useState('')
   const [packKind, setPackKind] = useState<PackKind>('CRETE')
   const [packCount, setPackCount] = useState('1')
@@ -128,8 +130,7 @@ export function DrinksPage() {
   const [sellEach, setSellEach] = useState('')
   const [occurredOn, setOccurredOn] = useState(() => new Date().toISOString().slice(0, 10))
 
-  const [saleProduct, setSaleProduct] = useState('')
-  const [salePieces, setSalePieces] = useState('1')
+  const [saleAmount, setSaleAmount] = useState('')
   const [soldOn, setSoldOn] = useState(() => new Date().toISOString().slice(0, 10))
 
   const [walletAmount, setWalletAmount] = useState('')
@@ -222,8 +223,8 @@ export function DrinksPage() {
   }, 0)
 
   const selectedCategory = CATEGORIES.find(item => item.key === category)!
-  const saleChoices = products.filter(item => item.remaining > 0)
-  const selectedSale = saleChoices.find(item => productKey(item.category, item.name) === saleProduct)
+  const removeChoices = products.filter(item => item.category === category && item.remaining > 0)
+  const categoryRemaining = products.filter(item => item.category === category).reduce((sum, item) => sum + Math.max(0, item.remaining), 0)
   const orderCost = products.find(item => item.name.toLowerCase() === orderName.trim().toLowerCase())?.cost ?? 0
   const orderPieces = Number(orderCount || 0) * (orderPack === 'CRETE' ? 24 : 12)
   const orderTotal = Math.round(orderPieces * orderCost)
@@ -231,6 +232,7 @@ export function DrinksPage() {
   function openStock(next: Category) {
     const meta = CATEGORIES.find(item => item.key === next)!
     setCategory(next)
+    setStockAction('add')
     setPackKind(meta.pack)
     setPackCount('1')
     setOtherName('')
@@ -243,37 +245,47 @@ export function DrinksPage() {
   async function saveStock() {
     if (!activeBranch) return
     setSaving(true)
-    const { error } = await supabase.rpc('fn_drink_add_stock', {
-      p_branch_id: activeBranch.id,
-      p_category: category,
-      p_product_name: category === 'OTHER' ? otherName : selectedCategory.label,
-      p_pack_kind: packKind,
-      p_pack_count: Number(packCount),
-      p_buy_total: Number(buyTotal),
-      p_sell_each: Number(sellEach),
-      p_occurred_on: occurredOn,
-    })
+    const productName = category === 'OTHER' ? otherName : selectedCategory.label
+    const { error } = stockAction === 'add'
+      ? await supabase.rpc('fn_drink_add_stock', {
+          p_branch_id: activeBranch.id,
+          p_category: category,
+          p_product_name: productName,
+          p_pack_kind: packKind,
+          p_pack_count: Number(packCount),
+          p_buy_total: Number(buyTotal),
+          p_sell_each: Number(sellEach),
+          p_occurred_on: occurredOn,
+        })
+      : await supabase.rpc('fn_drink_remove_stock', {
+          p_branch_id: activeBranch.id,
+          p_category: category,
+          p_product_name: productName,
+          p_pack_kind: packKind,
+          p_pack_count: Number(packCount),
+          p_sold_on: occurredOn,
+        })
     setSaving(false)
     if (error) {
       toast.error(error.message)
       return
     }
-    toast.success('Stock ya vinywaji imeongezwa')
+    toast.success(stockAction === 'add' ? 'Stock ya vinywaji imeongezwa' : 'Stock imeondolewa na imehesabiwa kama mauzo')
     setModal(null)
     void loadAll()
   }
 
   async function saveSale() {
-    if (!activeBranch || !selectedSale) {
-      toast.error('Chagua kinywaji kilichopo kwenye stock')
+    if (!activeBranch) return
+    const amount = Number(saleAmount)
+    if (!amount || amount <= 0) {
+      toast.error('Weka kiasi cha mauzo')
       return
     }
     setSaving(true)
-    const { error } = await supabase.rpc('fn_drink_record_sale', {
+    const { error } = await supabase.rpc('fn_drink_record_cash_sale', {
       p_branch_id: activeBranch.id,
-      p_category: selectedSale.category,
-      p_product_name: selectedSale.name,
-      p_pieces: Number(salePieces),
+      p_amount: amount,
       p_sold_on: soldOn,
     })
     setSaving(false)
@@ -281,8 +293,9 @@ export function DrinksPage() {
       toast.error(error.message)
       return
     }
-    toast.success('Mauzo ya vinywaji yamehifadhiwa')
+    toast.success('Mauzo ya siku yamehifadhiwa')
     setModal(null)
+    setSaleAmount('')
     void loadAll()
   }
 
@@ -343,7 +356,7 @@ export function DrinksPage() {
             Mwezi
             <input className="form-control" type="month" value={month} onChange={event => { setMonth(event.target.value); setStockPage(0); setSalePage(0); setOrderPage(0); setDayPage(0); setWalletPage(0) }} />
           </label>
-          <button type="button" className="btn btn-secondary" onClick={() => { setSaleProduct(''); setSalePieces('1'); setModal('sale') }}>
+          <button type="button" className="btn btn-secondary" onClick={() => { setSaleAmount(''); setSoldOn(new Date().toISOString().slice(0, 10)); setModal('sale') }}>
             <ShoppingBag size={16} /> Mauzo ya siku
           </button>
           <button type="button" className="btn btn-secondary" onClick={() => { setWalletAction('deposit'); setModal('wallet') }}>
@@ -385,7 +398,7 @@ export function DrinksPage() {
             <button key={item.key} type="button" className="drink-cat" onClick={() => openStock(item.key)}>
               <span>{item.label}</span>
               <strong>{remaining} vipande</strong>
-              <small>Ongeza {item.packLabel.toLowerCase()} au moja moja</small>
+              <small>Fungua stock · ongeza au ondoa</small>
             </button>
           )
         })}
@@ -504,7 +517,7 @@ export function DrinksPage() {
                     <tr key={row.id}>
                       <td>{formatDate(row.sold_on)}</td>
                       <td>{row.product_name}</td>
-                      <td>{row.pieces}</td>
+                      <td>{Number(row.pieces) > 0 ? row.pieces : '—'}</td>
                       <td>{formatTZS(Number(row.amount))}</td>
                     </tr>
                   ))}
@@ -554,21 +567,37 @@ export function DrinksPage() {
           <div className="modal" style={{ maxWidth: 520, maxHeight: '92vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <h2 style={{ fontSize: '1.05rem' }}>
-                {modal === 'stock' ? `Ongeza ${selectedCategory.label}` : modal === 'sale' ? 'Mauzo ya kila siku' : modal === 'wallet' ? 'Wallet ya soda' : 'Oda ya vinywaji'}
+                {modal === 'stock' ? `Stock · ${selectedCategory.label}` : modal === 'sale' ? 'Mauzo ya kila siku' : modal === 'wallet' ? 'Wallet ya soda' : 'Oda ya vinywaji'}
               </h2>
               <button className="btn btn-ghost btn-icon" onClick={() => setModal(null)}><X size={20} /></button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {modal === 'stock' && (
                 <>
-                  {category === 'OTHER' && (
+                  <p className="drink-note">Stock iliyobaki: <strong>{categoryRemaining} vipande</strong></p>
+                  <div className="drink-wallet-tabs">
+                    <button type="button" className={`btn ${stockAction === 'add' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setStockAction('add')}>Ongeza stock</button>
+                    <button type="button" className={`btn ${stockAction === 'remove' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setStockAction('remove')}>Ondoa stock</button>
+                  </div>
+                  {category === 'OTHER' && stockAction === 'add' && (
                     <div className="form-group">
                       <label className="form-label">Jina la bidhaa</label>
                       <input className="form-control" value={otherName} onChange={event => setOtherName(event.target.value)} placeholder="Andika jina" />
                     </div>
                   )}
+                  {category === 'OTHER' && stockAction === 'remove' && (
+                    <div className="form-group">
+                      <label className="form-label">Bidhaa</label>
+                      <select className="form-control" value={otherName} onChange={event => setOtherName(event.target.value)}>
+                        <option value="">Chagua</option>
+                        {removeChoices.map(item => (
+                          <option key={productKey(item.category, item.name)} value={item.name}>{item.name} · {item.remaining} vimebaki</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   <div className="form-group">
-                    <label className="form-label">Ongeza kwa</label>
+                    <label className="form-label">{stockAction === 'add' ? 'Ongeza kwa' : 'Ondoa kwa'}</label>
                     <select className="form-control" value={packKind} onChange={event => setPackKind(event.target.value as PackKind)}>
                       <option value={selectedCategory.pack}>{selectedCategory.packLabel} · vipande {selectedCategory.size}</option>
                       <option value="ONE">Moja moja</option>
@@ -578,45 +607,39 @@ export function DrinksPage() {
                     <label className="form-label">{packKind === 'ONE' ? 'Idadi ya vipande' : `Idadi ya ${selectedCategory.packLabel.toLowerCase()}`}</label>
                     <input className="form-control" type="number" min="1" value={packCount} onChange={event => setPackCount(event.target.value)} />
                   </div>
-                  <div className="form-group">
-                    <label className="form-label">Bei ya ununuzi kwa vyote</label>
-                    <input className="form-control" type="number" min="0" value={buyTotal} onChange={event => setBuyTotal(event.target.value)} />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Bei ya kuuza kwa kila kimoja</label>
-                    <input className="form-control" type="number" min="0" value={sellEach} onChange={event => setSellEach(event.target.value)} />
-                  </div>
+                  {stockAction === 'add' && (
+                    <>
+                      <div className="form-group">
+                        <label className="form-label">Bei ya ununuzi kwa vyote</label>
+                        <input className="form-control" type="number" min="0" value={buyTotal} onChange={event => setBuyTotal(event.target.value)} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Bei ya kuuza kwa kila kimoja</label>
+                        <input className="form-control" type="number" min="0" value={sellEach} onChange={event => setSellEach(event.target.value)} />
+                      </div>
+                    </>
+                  )}
                   <div className="form-group">
                     <label className="form-label">Tarehe</label>
                     <input className="form-control" type="date" value={occurredOn} onChange={event => setOccurredOn(event.target.value)} />
                   </div>
+                  {stockAction === 'remove' && (
+                    <p className="drink-note">Kuondoa stock kunamaanisha bidhaa hizo zimeuzwa. Thamani itapungua, na pesa kwa bei ya kuuza zitaingia wallet ya soda.</p>
+                  )}
                 </>
               )}
 
               {modal === 'sale' && (
                 <>
                   <div className="form-group">
-                    <label className="form-label">Kinywaji</label>
-                    <select className="form-control" value={saleProduct} onChange={event => setSaleProduct(event.target.value)}>
-                      <option value="">Chagua</option>
-                      {saleChoices.map(item => (
-                        <option key={productKey(item.category, item.name)} value={productKey(item.category, item.name)}>
-                          {item.name} · {item.remaining} vimebaki
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Vipande vilivyouzwa</label>
-                    <input className="form-control" type="number" min="1" value={salePieces} onChange={event => setSalePieces(event.target.value)} />
+                    <label className="form-label">Kiasi cha mauzo</label>
+                    <input className="form-control" type="number" min="1" value={saleAmount} onChange={event => setSaleAmount(event.target.value)} placeholder="Weka pesa tu" />
                   </div>
                   <div className="form-group">
                     <label className="form-label">Tarehe</label>
                     <input className="form-control" type="date" value={soldOn} onChange={event => setSoldOn(event.target.value)} />
                   </div>
-                  {selectedSale && (
-                    <p className="drink-note">Kiasi: {formatTZS(Number(salePieces || 0) * selectedSale.sell)}. Stock na thamani zitapungua, na pesa zitaingia wallet ya soda.</p>
-                  )}
+                  <p className="drink-note">Andika jumla ya pesa na tarehe. Stock inapunguzwa unapoondoa bidhaa kwenye kadi ya kinywaji.</p>
                 </>
               )}
 
@@ -690,7 +713,7 @@ export function DrinksPage() {
             </div>
             <div className="modal-footer">
               <button type="button" className="btn btn-secondary" onClick={() => setModal(null)}>Funga</button>
-              {modal === 'stock' && <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveStock()}>{saving ? 'Inahifadhi...' : 'Hifadhi'}</button>}
+              {modal === 'stock' && <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveStock()}>{saving ? 'Inahifadhi...' : stockAction === 'add' ? 'Ongeza stock' : 'Ondoa stock'}</button>}
               {modal === 'sale' && <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveSale()}>{saving ? 'Inahifadhi...' : 'Hifadhi mauzo'}</button>}
               {modal === 'wallet' && <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveWallet()}>{saving ? 'Inahifadhi...' : 'Tekeleza'}</button>}
               {modal === 'order' && (
