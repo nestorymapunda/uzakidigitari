@@ -9,7 +9,7 @@ export function AuthGuard() {
   const { hasPermission, loading: permissionsLoading } = usePermissions()
   const location = useLocation()
 
-  if (loading || (user && permissionsLoading && location.pathname.startsWith('/uhamisho'))) {
+  if (loading || (user && permissionsLoading)) {
     return (
       <div style={{
         minHeight: '100vh',

@@ -2508,6 +2508,18 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 }
 .drink-warn { color: var(--color-danger); }
 .drink-wallet-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.drink-wallet-tx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.drink-wallet-tx-head strong { display: block; font-size: 0.95rem; }
+.drink-wallet-tx-head p {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
 
 @media (max-width: 900px) {
   .drink-kpis { grid-template-columns: 1fr 1fr; }

@@ -63,7 +63,37 @@ export function homeForRole(role?: string | null): string {
   }
 }
 
-export const TRANSFER_PERMISSIONS = ['products.transfer', 'stock.transfer'] as const
+export const TRANSFER_PERMISSIONS = ['products.transfer', 'stock.transfer', 'pages.transfers'] as const
+
+const PAGE_PERMISSIONS: Record<string, string[]> = {
+  '/dashibodi': ['pages.dashboard'],
+  '/pos': ['pages.pos'],
+  '/bidhaa': ['pages.products'],
+  '/stock': ['pages.stock'],
+  '/mauzo': ['pages.sales'],
+  '/uhamisho': ['pages.transfers'],
+  '/wallet': ['pages.wallet', 'wallet.view'],
+  '/vinywaji': ['pages.drinks', 'drinks.view'],
+  '/risiti-za-deni': ['pages.debt_receipts', 'receipts.deni'],
+  '/risiti-za-punguzo': ['pages.discount_receipts', 'receipts.discount'],
+  '/risiti': ['pages.receipts', 'receipts.view'],
+  '/mpesa': ['pages.mpesa'],
+  '/matumizi': ['pages.expenses'],
+  '/wateja': ['pages.customers'],
+  '/wauzaji': ['pages.suppliers'],
+  '/matawi': ['pages.branches', 'branches.view'],
+  '/wafanyakazi': ['pages.employees'],
+  '/ripoti': ['pages.reports'],
+  '/ukaguzi': ['pages.audit', 'audit.view'],
+  '/arifa': ['pages.notifications', 'notifications.view'],
+  '/mazungumzo': ['pages.chat', 'chat.view'],
+  '/mipangilio': ['pages.settings'],
+}
+
+function hasAnyPermission(hasPermission: ((perm: string) => boolean) | undefined, keys: string[]) {
+  if (!hasPermission) return false
+  return keys.some(key => hasPermission(key))
+}
 
 export function canTransferProducts(
   role: RoleInput,
@@ -86,6 +116,9 @@ export function canAccessPath(
     .filter(route => pathname === route.prefix || pathname.startsWith(route.prefix + '/'))
     .sort((a, b) => b.prefix.length - a.prefix.length)[0]
   if (!match) return roles.includes('OWNER_ADMIN')
-  if (match.prefix === '/uhamisho') return canTransferProducts(roles, hasPermission)
-  return roles.some(item => match.roles.includes(item as AppRole))
+  if (match.prefix === '/uhamisho') {
+    return canTransferProducts(roles, hasPermission) || hasAnyPermission(hasPermission, PAGE_PERMISSIONS['/uhamisho'])
+  }
+  if (roles.some(item => match.roles.includes(item as AppRole))) return true
+  return hasAnyPermission(hasPermission, PAGE_PERMISSIONS[match.prefix] ?? [])
 }

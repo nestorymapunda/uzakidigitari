@@ -130,11 +130,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
           if ('section' in item) {
             return <div key={i} className="sidebar-section-label">{item.section}</div>
           }
-          const allowed = userRoles.length > 0 && (
-            item.path === '/uhamisho'
-              ? canAccessPath(userRoles, '/uhamisho', hasPermission)
-              : (item.roles?.some(role => userRoles.includes(role)) ?? true)
-          )
+          const allowed = userRoles.length > 0 && canAccessPath(userRoles, item.path!, hasPermission)
           if (!allowed) return null
           const Icon = item.icon
           return (

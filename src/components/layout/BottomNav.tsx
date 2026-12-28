@@ -13,7 +13,12 @@ const MAIN_ITEMS = [
 ]
 
 const MORE_ITEMS = [
+  { label: 'Stock', path: '/stock' },
+  { label: 'Mauzo', path: '/mauzo' },
+  { label: 'Wallet', path: '/wallet' },
   { label: 'Risiti', path: '/risiti' },
+  { label: 'Risiti za deni', path: '/risiti-za-deni' },
+  { label: 'Risiti za punguzo', path: '/risiti-za-punguzo' },
   { label: 'M-Pesa', path: '/mpesa' },
   { label: 'Vinywaji', path: '/vinywaji' },
   { label: 'Wateja', path: '/wateja' },
@@ -21,6 +26,8 @@ const MORE_ITEMS = [
   { label: 'Matumizi', path: '/matumizi' },
   { label: 'Wafanyakazi', path: '/wafanyakazi' },
   { label: 'Ripoti', path: '/ripoti' },
+  { label: 'Ukaguzi', path: '/ukaguzi' },
+  { label: 'Mazungumzo', path: '/mazungumzo' },
   { label: 'Arifa', path: '/arifa' },
   { label: 'Matawi', path: '/matawi' },
   { label: 'Mipangilio', path: '/mipangilio' },

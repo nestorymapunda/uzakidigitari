@@ -70,7 +70,7 @@ function PermissionPicker({
   onChange: (perms: string[]) => void
   role?: string
 }) {
-  const [expanded, setExpanded] = useState<Set<string>>(new Set(PERMISSION_GROUPS.slice(0, 3)))
+  const [expanded, setExpanded] = useState<Set<string>>(new Set(PERMISSION_GROUPS))
 
   function toggle(perm: string) {
     if (selected.includes(perm)) {
@@ -1068,8 +1068,8 @@ export function EmployeesPage() {
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                     {(viewModal.permissions ?? []).map(p => (
-                      <span key={p} style={{ padding: '2px 8px', borderRadius: 100, background: 'var(--color-brand-xlight)', color: 'var(--color-brand)', fontSize: '0.7rem', fontFamily: 'monospace' }}>
-                        {p}
+                      <span key={p} style={{ padding: '2px 8px', borderRadius: 100, background: 'var(--color-brand-xlight)', color: 'var(--color-brand)', fontSize: '0.7rem' }}>
+                        {ALL_PERMISSIONS.find(item => item.key === p)?.label ?? p}
                       </span>
                     ))}
                     {(viewModal.permissions?.length ?? 0) === 0 && <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>Hakuna ruhusa</span>}

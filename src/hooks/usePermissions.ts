@@ -4,6 +4,55 @@ import { supabase } from '../lib/supabase'
 
 // ── All granular permissions in the system ─────────────────────────────────
 export const ALL_PERMISSIONS = [
+  // Current sidebar pages. These were added after the first permission list.
+  { key: 'pages.dashboard',         label: 'Dashibodi',              group: 'Kurasa za menyu' },
+  { key: 'pages.pos',               label: 'POS / Mauzo',            group: 'Kurasa za menyu' },
+  { key: 'pages.products',          label: 'Bidhaa',                 group: 'Kurasa za menyu' },
+  { key: 'pages.stock',             label: 'Stock',                  group: 'Kurasa za menyu' },
+  { key: 'pages.sales',             label: 'Mauzo',                  group: 'Kurasa za menyu' },
+  { key: 'pages.transfers',         label: 'Uhamisho',               group: 'Kurasa za menyu' },
+  { key: 'pages.wallet',            label: 'Wallet',                 group: 'Kurasa za menyu' },
+  { key: 'pages.receipts',          label: 'Risiti',                 group: 'Kurasa za menyu' },
+  { key: 'pages.debt_receipts',     label: 'Risiti za deni',         group: 'Kurasa za menyu' },
+  { key: 'pages.discount_receipts', label: 'Risiti za punguzo',      group: 'Kurasa za menyu' },
+  { key: 'pages.mpesa',             label: 'M-Pesa',                 group: 'Kurasa za menyu' },
+  { key: 'pages.drinks',            label: 'Vinywaji',               group: 'Kurasa za menyu' },
+  { key: 'pages.expenses',          label: 'Matumizi',               group: 'Kurasa za menyu' },
+  { key: 'pages.customers',         label: 'Wateja',                 group: 'Kurasa za menyu' },
+  { key: 'pages.suppliers',         label: 'Wauzaji',                group: 'Kurasa za menyu' },
+  { key: 'pages.branches',          label: 'Matawi',                 group: 'Kurasa za menyu' },
+  { key: 'pages.employees',         label: 'Wafanyakazi',            group: 'Kurasa za menyu' },
+  { key: 'pages.reports',           label: 'Ripoti',                 group: 'Kurasa za menyu' },
+  { key: 'pages.audit',             label: 'Ukaguzi',                group: 'Kurasa za menyu' },
+  { key: 'pages.chat',              label: 'Mazungumzo',             group: 'Kurasa za menyu' },
+  { key: 'pages.notifications',     label: 'Arifa',                  group: 'Kurasa za menyu' },
+  { key: 'pages.settings',          label: 'Mipangilio',             group: 'Kurasa za menyu' },
+
+  // Wallet
+  { key: 'wallet.view',        label: 'Angalia Wallet',          group: 'Wallet' },
+  { key: 'wallet.deposit',     label: 'Weka pesa kwenye Wallet', group: 'Wallet' },
+  { key: 'wallet.order',       label: 'Fanya oda kutoka Wallet', group: 'Wallet' },
+  { key: 'wallet.savings',     label: 'Simamia akiba',           group: 'Wallet' },
+
+  // Receipts
+  { key: 'receipts.view',      label: 'Angalia Risiti',          group: 'Risiti' },
+  { key: 'receipts.deni',      label: 'Angalia Risiti za deni',  group: 'Risiti' },
+  { key: 'receipts.discount',  label: 'Angalia Risiti za punguzo', group: 'Risiti' },
+
+  // Drinks
+  { key: 'drinks.view',        label: 'Angalia Vinywaji',        group: 'Vinywaji' },
+  { key: 'drinks.stock',       label: 'Ongeza au ondoa stock ya vinywaji', group: 'Vinywaji' },
+  { key: 'drinks.sales',       label: 'Rekodi mauzo ya vinywaji', group: 'Vinywaji' },
+  { key: 'drinks.deni',        label: 'Rekodi na lipa deni la vinywaji', group: 'Vinywaji' },
+  { key: 'drinks.wallet',      label: 'Simamia wallet ya soda',  group: 'Vinywaji' },
+  { key: 'drinks.order',       label: 'Fanya oda ya vinywaji',   group: 'Vinywaji' },
+
+  // Branches, audit, chat, notifications
+  { key: 'branches.view',      label: 'Angalia Matawi',          group: 'Matawi' },
+  { key: 'audit.view',         label: 'Angalia Ukaguzi',         group: 'Ukaguzi' },
+  { key: 'chat.view',          label: 'Tumia Mazungumzo',        group: 'Mazungumzo' },
+  { key: 'notifications.view', label: 'Angalia Arifa',           group: 'Arifa' },
+
   // Sales
   { key: 'sales.view',         label: 'Angalia Mauzo',           group: 'Mauzo' },
   { key: 'sales.create',       label: 'Fanya Uuzaji',            group: 'Mauzo' },
@@ -97,8 +146,35 @@ export type PermissionKey = (typeof ALL_PERMISSIONS)[number]['key']
 export const PERMISSION_GROUPS = [...new Set(ALL_PERMISSIONS.map(p => p.group))]
 
 // ── Default permissions per role ───────────────────────────────────────────
+const PAGE_DEFAULTS = {
+  MANAGER: [
+    'pages.dashboard', 'pages.pos', 'pages.products', 'pages.stock', 'pages.sales', 'pages.transfers',
+    'pages.wallet', 'pages.receipts', 'pages.debt_receipts', 'pages.discount_receipts', 'pages.mpesa',
+    'pages.drinks', 'pages.expenses', 'pages.customers', 'pages.suppliers', 'pages.branches',
+    'pages.reports', 'pages.chat', 'pages.notifications', 'pages.settings',
+  ],
+  ACCOUNTANT: [
+    'pages.dashboard', 'pages.sales', 'pages.wallet', 'pages.receipts', 'pages.debt_receipts',
+    'pages.discount_receipts', 'pages.mpesa', 'pages.drinks', 'pages.expenses', 'pages.customers',
+    'pages.reports', 'pages.chat', 'pages.notifications',
+  ],
+  CASHIER: [
+    'pages.dashboard', 'pages.pos', 'pages.sales', 'pages.wallet', 'pages.receipts',
+    'pages.debt_receipts', 'pages.discount_receipts', 'pages.drinks', 'pages.customers',
+    'pages.chat', 'pages.notifications',
+  ],
+  STOREKEEPER: [
+    'pages.dashboard', 'pages.products', 'pages.stock', 'pages.sales', 'pages.transfers',
+    'pages.chat', 'pages.notifications',
+  ],
+  MPESA_AGENT: [
+    'pages.dashboard', 'pages.mpesa', 'pages.chat', 'pages.notifications',
+  ],
+} as const
+
 export const DEFAULT_PERMISSIONS_BY_ROLE: Record<string, string[]> = {
   MANAGER: [
+    ...PAGE_DEFAULTS.MANAGER,
     'sales.view', 'sales.create', 'sales.edit', 'sales.cancel', 'sales.reprint', 'sales.refund', 'sales.discount',
     'products.view', 'products.create', 'products.edit', 'products.price', 'products.transfer',
     'stock.view', 'stock.create', 'stock.edit', 'stock.adjust', 'stock.transfer', 'stock.count',
@@ -109,8 +185,14 @@ export const DEFAULT_PERMISSIONS_BY_ROLE: Record<string, string[]> = {
     'reports.view', 'reports.sales', 'reports.stock', 'reports.expenses',
     'employees.view',
     'cash.view', 'cash.manage',
+    'wallet.view', 'wallet.deposit', 'wallet.order', 'wallet.savings',
+    'receipts.view', 'receipts.deni', 'receipts.discount',
+    'drinks.view', 'drinks.stock', 'drinks.sales', 'drinks.deni', 'drinks.wallet', 'drinks.order',
+    'branches.view', 'chat.view', 'notifications.view',
+    'settings.view',
   ],
   ACCOUNTANT: [
+    ...PAGE_DEFAULTS.ACCOUNTANT,
     'sales.view',
     'expenses.view', 'expenses.create', 'expenses.edit',
     'reports.view', 'reports.sales', 'reports.profit', 'reports.financial',
@@ -118,25 +200,36 @@ export const DEFAULT_PERMISSIONS_BY_ROLE: Record<string, string[]> = {
     'mpesa.view',
     'customers.view',
     'cash.view', 'cash.reconcile',
+    'wallet.view', 'receipts.view', 'receipts.deni', 'receipts.discount',
+    'drinks.view', 'chat.view', 'notifications.view',
   ],
   CASHIER: [
+    ...PAGE_DEFAULTS.CASHIER,
     'sales.view', 'sales.create', 'sales.reprint', 'sales.discount',
     'products.view',
     'stock.view',
     'customers.view', 'customers.create',
     'mpesa.view', 'mpesa.create',
+    'wallet.view', 'wallet.deposit', 'wallet.order',
+    'receipts.view', 'receipts.deni', 'receipts.discount',
+    'drinks.view', 'drinks.stock', 'drinks.sales', 'drinks.deni',
+    'chat.view', 'notifications.view',
   ],
   STOREKEEPER: [
+    ...PAGE_DEFAULTS.STOREKEEPER,
     'products.view', 'products.create', 'products.edit', 'products.transfer',
     'stock.view', 'stock.create', 'stock.edit', 'stock.adjust', 'stock.transfer', 'stock.count',
     'customers.view',
     'suppliers.view', 'suppliers.purchase',
     'reports.stock',
+    'chat.view', 'notifications.view',
   ],
   MPESA_AGENT: [
+    ...PAGE_DEFAULTS.MPESA_AGENT,
     'mpesa.view', 'mpesa.create', 'mpesa.edit', 'mpesa.float', 'mpesa.reconcile',
     'customers.view',
     'reports.mpesa',
+    'chat.view', 'notifications.view',
   ],
 }
 
