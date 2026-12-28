@@ -2516,8 +2516,21 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 
 @media (max-width: 640px) {
   .drink-actions, .drink-month, .drink-month .form-control { width: 100%; }
-  .drink-actions .btn { flex: 1 1 100%; justify-content: center; }
-  .drink-kpis, .drink-cats { grid-template-columns: 1fr; }
+  .drink-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .drink-actions .drink-month,
+  .drink-actions .btn-primary { grid-column: 1 / -1; }
+  .drink-actions .btn { width: 100%; justify-content: center; }
+  .drink-kpis, .drink-cats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .drink-kpis .kpi-card,
+  .drink-cat { padding: 12px; }
+  .drink-kpis .kpi-value { font-size: 1.05rem; }
+  .drink-kpis .kpi-label,
+  .drink-kpis .kpi-change,
+  .drink-cat small { font-size: 0.7rem; line-height: 1.35; }
+  .drink-cat strong { font-size: 0.92rem; }
   .drink-page .table-wrapper { margin: 0; }
   .drink-page table { min-width: 640px; }
 }

@@ -143,6 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .eq('id', userId)
         .single()
       setProfile(profileData)
+      void supabase.rpc('fn_record_login')
 
       // Load businesses via membership
       const { data: memberships } = await supabase

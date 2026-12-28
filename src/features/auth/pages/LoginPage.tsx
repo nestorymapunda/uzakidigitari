@@ -119,6 +119,7 @@ export function LoginPage() {
       }
 
       clearLoginFailures(accountKey)
+      await supabase.rpc('fn_record_login')
 
       const { data: { user } } = await supabase.auth.getUser()
       if (user?.user_metadata?.is_employee === true) {

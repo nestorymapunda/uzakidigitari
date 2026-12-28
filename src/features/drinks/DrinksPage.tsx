@@ -3,7 +3,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatDate, formatTZS } from '../../lib/utils'
 import { ListPager, pageRows } from '../../components/ListPager'
-import { CupSoda, Plus, ShoppingBag, Wallet, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, CupSoda, Plus, ShoppingBag, Wallet, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 type Category = 'SODA' | 'WATER_LARGE' | 'WATER_SMALL' | 'TAKEAWAY_SMALL' | 'TAKEAWAY_LARGE' | 'OTHER'
@@ -79,6 +79,25 @@ function productKey(category: string, name: string) {
   return `${category}::${name.trim().toLowerCase()}`
 }
 
+function panelsStartOpen() {
+  return typeof window === 'undefined' || !window.matchMedia('(max-width: 800px)').matches
+}
+
+function PanelToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      className="btn btn-secondary btn-sm wallet-panel-toggle"
+      type="button"
+      aria-expanded={open}
+      aria-label={`${open ? 'Ficha' : 'Onyesha'} ${label}`}
+      onClick={onClick}
+    >
+      {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+      {open ? 'Ficha' : 'Onyesha'}
+    </button>
+  )
+}
+
 export function DrinksPage() {
   const { activeBusiness, activeBranch } = useAuth()
   const [month, setMonth] = useState(monthNow)
@@ -96,6 +115,10 @@ export function DrinksPage() {
   const [orderPage, setOrderPage] = useState(0)
   const [walletPage, setWalletPage] = useState(0)
   const [dayPage, setDayPage] = useState(0)
+  const [panels, setPanels] = useState(() => {
+    const open = panelsStartOpen()
+    return { days: open, stock: open, sales: open, orders: open }
+  })
 
   const [category, setCategory] = useState<Category>('SODA')
   const [otherName, setOtherName] = useState('')
@@ -117,6 +140,10 @@ export function DrinksPage() {
   const [orderPack, setOrderPack] = useState<'CRETE' | 'CARTON'>('CRETE')
   const [orderCount, setOrderCount] = useState('1')
   const [orderHint, setOrderHint] = useState('')
+
+  function togglePanel(key: 'days' | 'stock' | 'sales' | 'orders') {
+    setPanels(current => ({ ...current, [key]: !current[key] }))
+  }
 
   useEffect(() => {
     if (activeBusiness && activeBranch) {
@@ -370,7 +397,9 @@ export function DrinksPage() {
             <h2>Jedwali la vinywaji</h2>
             <p>Vipande vilivyoongezwa kwa siku, mwezi, na mwaka</p>
           </div>
+          <PanelToggle open={panels.days} label="jedwali la vinywaji" onClick={() => togglePanel('days')} />
         </div>
+        {panels.days && (
         <div className="wallet-panel-body">
           <div className="table-wrapper">
             <table>
@@ -406,6 +435,7 @@ export function DrinksPage() {
           </div>
           <ListPager page={dayPage} total={dayRows.length} onPage={setDayPage} />
         </div>
+        )}
       </section>
 
       <section className="wallet-panel">
@@ -414,7 +444,9 @@ export function DrinksPage() {
             <h2>Rekodi za kuongeza stock</h2>
             <p>{monthStock.length} rekodi mwezi huu</p>
           </div>
+          <PanelToggle open={panels.stock} label="rekodi za kuongeza stock" onClick={() => togglePanel('stock')} />
         </div>
+        {panels.stock && (
         <div className="wallet-panel-body">
           <div className="table-wrapper">
             <table>
@@ -448,6 +480,7 @@ export function DrinksPage() {
           </div>
           <ListPager page={stockPage} total={monthStock.length} onPage={setStockPage} />
         </div>
+        )}
       </section>
 
       <div className="wallet-split">
@@ -457,7 +490,9 @@ export function DrinksPage() {
               <h2>Mauzo ya kila siku</h2>
               <p>Jumla ya mwezi: {formatTZS(monthSalesTotal)}</p>
             </div>
+            <PanelToggle open={panels.sales} label="mauzo ya kila siku" onClick={() => togglePanel('sales')} />
           </div>
+          {panels.sales && (
           <div className="wallet-panel-body">
             <div className="table-wrapper">
               <table>
@@ -478,6 +513,7 @@ export function DrinksPage() {
             </div>
             <ListPager page={salePage} total={monthSales.length} onPage={setSalePage} />
           </div>
+          )}
         </section>
 
         <section className="wallet-panel">
@@ -486,7 +522,9 @@ export function DrinksPage() {
               <h2>Oda za vinywaji</h2>
               <p>{monthOrders.length} oda mwezi huu</p>
             </div>
+            <PanelToggle open={panels.orders} label="oda za vinywaji" onClick={() => togglePanel('orders')} />
           </div>
+          {panels.orders && (
           <div className="wallet-panel-body">
             <div className="table-wrapper">
               <table>
@@ -507,6 +545,7 @@ export function DrinksPage() {
             </div>
             <ListPager page={orderPage} total={monthOrders.length} onPage={setOrderPage} />
           </div>
+          )}
         </section>
       </div>
 
