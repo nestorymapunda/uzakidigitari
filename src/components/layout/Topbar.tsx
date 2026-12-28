@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { homeForRole } from '../../lib/access'
+import toast from 'react-hot-toast'
 
 export function Topbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar: () => void; sidebarOpen: boolean }) {
-  const { activeBranch, branches, switchBranch, profile, activeBusiness, myMembership, signOut } = useAuth()
+  const { activeBranch, branches, switchBranch, profile, activeBusiness, myMembership, signOut, user } = useAuth()
   const [branchOpen, setBranchOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -23,10 +24,21 @@ export function Topbar({ onToggleSidebar, sidebarOpen }: { onToggleSidebar: () =
         { event: '*', schema: 'public', table: 'notifications', filter: `business_id=eq.${activeBusiness.id}` },
         () => loadUnreadCount()
       )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'staff_messages', filter: `business_id=eq.${activeBusiness.id}` },
+        payload => {
+          const row = payload.new as { sender_id?: string; body?: string }
+          if (row.sender_id && row.sender_id !== user?.id) {
+            toast('Ujumbe mpya kwenye mazungumzo', { icon: '💬' })
+            loadUnreadCount()
+          }
+        }
+      )
       .subscribe()
 
     return () => { supabase.removeChannel(channel) }
-  }, [activeBusiness?.id, activeBranch?.id])
+  }, [activeBusiness?.id, activeBranch?.id, user?.id])
 
   async function loadUnreadCount() {
     if (!activeBusiness || !activeBranch) return

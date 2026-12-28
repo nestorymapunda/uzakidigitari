@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { usePermissions } from '../../hooks/usePermissions'
-import { canAccessPath } from '../../lib/access'
+import { canAccessPath, membershipRoles } from '../../lib/access'
 import { supabase } from '../../lib/supabase'
 import { formatTZS, formatDateTime, TRANSFER_STATUS_LABELS } from '../../lib/utils'
 import {
@@ -58,7 +58,7 @@ const QUICK_ACTIONS = [
 export function DashboardPage() {
   const { activeBusiness, activeBranch, user, myMembership } = useAuth()
   const { hasPermission } = usePermissions()
-  const canOpenTransfers = canAccessPath(myMembership?.role, '/uhamisho', hasPermission)
+  const canOpenTransfers = canAccessPath(membershipRoles(myMembership), '/uhamisho', hasPermission)
   const [quickOpen, setQuickOpen] = useState(false)
   const [kpis, setKpis] = useState<KPIs | null>(null)
   const [loading, setLoading] = useState(true)
@@ -339,7 +339,7 @@ export function DashboardPage() {
               <>
                 <button type="button" className="quick-menu-backdrop" aria-label="Funga vitendo" onClick={() => setQuickOpen(false)} />
                 <div className="quick-menu-panel">
-                  {QUICK_ACTIONS.filter(action => canAccessPath(myMembership?.role, action.path, hasPermission)).map(action => (
+                  {QUICK_ACTIONS.filter(action => canAccessPath(membershipRoles(myMembership), action.path, hasPermission)).map(action => (
                     <Link key={action.path} to={action.path} className={`quick-action tone-${action.tone}`} onClick={() => setQuickOpen(false)}>
                       {action.label}
                     </Link>

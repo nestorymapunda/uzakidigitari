@@ -17,6 +17,7 @@ const ROUTE_ACCESS: { prefix: string; roles: AppRole[] }[] = [
   { prefix: '/mauzo', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER', 'STOREKEEPER'] },
   { prefix: '/uhamisho', roles: ['OWNER_ADMIN', 'MANAGER', 'STOREKEEPER'] },
   { prefix: '/wallet', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER'] },
+  { prefix: '/vinywaji', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER'] },
   { prefix: '/risiti-za-deni', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER'] },
   { prefix: '/risiti-za-punguzo', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER'] },
   { prefix: '/risiti', roles: ['OWNER_ADMIN', 'MANAGER', 'ACCOUNTANT', 'CASHIER'] },
@@ -33,6 +34,18 @@ const ROUTE_ACCESS: { prefix: string; roles: AppRole[] }[] = [
   { prefix: '/mipangilio', roles: ['OWNER_ADMIN', 'MANAGER'] },
   { prefix: '/onboarding', roles: ['OWNER_ADMIN'] },
 ]
+
+type RoleInput = string | string[] | null | undefined
+
+export function membershipRoles(membership?: { role?: string | null; extra_roles?: string[] | null } | null): string[] {
+  if (!membership?.role) return []
+  return [membership.role, ...(membership.extra_roles ?? [])].filter(Boolean)
+}
+
+function asRoles(role: RoleInput): string[] {
+  if (!role) return []
+  return Array.isArray(role) ? role.filter(Boolean) : [role]
+}
 
 /** Where each role starts work after a successful login. */
 export function homeForRole(role?: string | null): string {
@@ -53,24 +66,26 @@ export function homeForRole(role?: string | null): string {
 export const TRANSFER_PERMISSIONS = ['products.transfer', 'stock.transfer'] as const
 
 export function canTransferProducts(
-  role: string | null | undefined,
+  role: RoleInput,
   hasPermission?: (perm: string) => boolean,
 ): boolean {
-  if (role === 'OWNER_ADMIN' || role === 'MANAGER' || role === 'STOREKEEPER') return true
+  const roles = asRoles(role)
+  if (roles.some(item => item === 'OWNER_ADMIN' || item === 'MANAGER' || item === 'STOREKEEPER')) return true
   if (!hasPermission) return false
   return TRANSFER_PERMISSIONS.some(permission => hasPermission(permission))
 }
 
 export function canAccessPath(
-  role: string | null | undefined,
+  role: RoleInput,
   pathname: string,
   hasPermission?: (perm: string) => boolean,
 ): boolean {
-  if (!role) return pathname === '/onboarding' || pathname === '/dashibodi'
+  const roles = asRoles(role)
+  if (roles.length === 0) return pathname === '/onboarding' || pathname === '/dashibodi'
   const match = ROUTE_ACCESS
     .filter(route => pathname === route.prefix || pathname.startsWith(route.prefix + '/'))
     .sort((a, b) => b.prefix.length - a.prefix.length)[0]
-  if (!match) return role === 'OWNER_ADMIN'
-  if (match.prefix === '/uhamisho') return canTransferProducts(role, hasPermission)
-  return match.roles.includes(role as AppRole)
+  if (!match) return roles.includes('OWNER_ADMIN')
+  if (match.prefix === '/uhamisho') return canTransferProducts(roles, hasPermission)
+  return roles.some(item => match.roles.includes(item as AppRole))
 }

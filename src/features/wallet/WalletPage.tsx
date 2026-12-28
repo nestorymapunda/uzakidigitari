@@ -6,7 +6,7 @@ import { ArrowRightLeft, ChevronDown, ChevronUp, PiggyBank, Plus, Printer, Shopp
 import toast from 'react-hot-toast'
 import { ListPager, pageRows } from '../../components/ListPager'
 
-type WalletKind = 'DEPOSIT' | 'ORDER' | 'FROM_SAVINGS' | 'DEBT_PAYMENT'
+type WalletKind = 'DEPOSIT' | 'ORDER' | 'FROM_SAVINGS' | 'DEBT_PAYMENT' | 'SODA_LOAN' | 'SODA_REPAY' | 'SODA_ORDER'
 type SavingsKind = 'SAVE' | 'TO_WALLET' | 'WITHDRAW'
 type Modal = 'deposit' | 'order' | 'save' | 'transfer' | 'withdraw' | null
 
@@ -53,6 +53,9 @@ const WALLET_LABEL: Record<WalletKind, string> = {
   ORDER: 'Oda',
   FROM_SAVINGS: 'Kutoka pesa zilizohifadhiwa',
   DEBT_PAYMENT: 'Lipa deni',
+  SODA_LOAN: 'Mkopo wa vinywaji',
+  SODA_REPAY: 'Rudisha mkopo wa vinywaji',
+  SODA_ORDER: 'Oda ya vinywaji',
 }
 
 const SAVINGS_LABEL: Record<SavingsKind, string> = {
@@ -353,7 +356,7 @@ export function WalletPage() {
                           <td>{formatDateTime(row.created_at)}</td>
                           <td>{WALLET_LABEL[row.kind]}</td>
                           <td>{row.description}</td>
-                          <td style={{ fontWeight: 700, color: row.kind === 'ORDER' ? 'var(--color-danger)' : 'var(--color-success)' }}>
+                          <td style={{ fontWeight: 700, color: row.kind === 'ORDER' || row.kind === 'SODA_LOAN' || row.kind === 'SODA_ORDER' ? 'var(--color-danger)' : 'var(--color-success)' }}>
                             {formatTZS(Math.max(0, Number(row.amount)))}
                           </td>
                         </tr>

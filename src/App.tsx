@@ -34,6 +34,7 @@ import { ChatPage } from './features/chat/ChatPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { AuditPage } from './features/audit/AuditPage'
 import { WalletPage } from './features/wallet/WalletPage'
+import { DrinksPage } from './features/drinks/DrinksPage'
 import { BranchesPage } from './features/settings/BranchesPage'
 
 export default function App() {
@@ -74,6 +75,7 @@ export default function App() {
               <Route path="/uhamisho/:id" element={<TransferDetailPage />} />
               <Route path="/pos" element={<PosPage />} />
               <Route path="/wallet" element={<WalletPage />} />
+              <Route path="/vinywaji" element={<DrinksPage />} />
               <Route path="/risiti" element={<ReceiptsPage />} />
               <Route path="/risiti-za-deni" element={<MonthReceiptsPage kind="deni" />} />
               <Route path="/risiti-za-punguzo" element={<MonthReceiptsPage kind="punguzo" />} />

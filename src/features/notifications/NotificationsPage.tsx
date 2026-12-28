@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { formatDateTime } from '../../lib/utils'
 import { Bell, Check, CheckCheck, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { useNavigate } from 'react-router-dom'
 import type { Notification } from '../../lib/types'
 
 const NOTIF_ICONS: Record<string, string> = {
@@ -11,6 +12,7 @@ const NOTIF_ICONS: Record<string, string> = {
   TRANSFER_PENDING: '🔄',
   TRANSFER_RECEIVED: '✅',
   LARGE_SALE: '💰',
+  CHAT_MESSAGE: '💬',
 }
 
 function NotificationCard({
@@ -115,10 +117,12 @@ const NOTIF_LABELS: Record<string, string> = {
   TRANSFER_PENDING: 'Uhamisho Unasubiri',
   TRANSFER_RECEIVED: 'Uhamisho Umepokelewa',
   LARGE_SALE: 'Mauzo Makubwa',
+  CHAT_MESSAGE: 'Ujumbe Mpya',
 }
 
 export function NotificationsPage() {
   const { activeBusiness, activeBranch } = useAuth()
+  const navigate = useNavigate()
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'ALL' | 'UNREAD'>('ALL')
@@ -163,6 +167,7 @@ export function NotificationsPage() {
     setSelectedId(id)
     const item = notifications.find(entry => entry.id === id)
     if (item && !item.is_read) markRead(id)
+    if (item?.type === 'CHAT_MESSAGE') navigate('/mazungumzo')
   }
 
   async function markAllRead() {
@@ -221,7 +226,7 @@ export function NotificationsPage() {
             <div className="empty-state" style={{ padding: '60px 0' }}>
               <div className="empty-state-icon"><Bell size={32} /></div>
               <h3>Hakuna arifa</h3>
-              <p>Arifa zitaonekana hapa kuhusu stock, uhamisho, na mauzo makubwa</p>
+              <p>Arifa zitaonekana hapa kuhusu stock, uhamisho, mauzo makubwa, na ujumbe mpya</p>
             </div>
           ) : notifications.map(n => (
             <NotificationCard

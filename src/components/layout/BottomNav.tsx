@@ -3,7 +3,7 @@ import { LayoutDashboard, ShoppingCart, Package, ArrowLeftRight, MoreHorizontal 
 import { useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { usePermissions } from '../../hooks/usePermissions'
-import { canAccessPath } from '../../lib/access'
+import { canAccessPath, membershipRoles } from '../../lib/access'
 
 const MAIN_ITEMS = [
   { label: 'Dashibodi', path: '/dashibodi', icon: LayoutDashboard },
@@ -15,6 +15,7 @@ const MAIN_ITEMS = [
 const MORE_ITEMS = [
   { label: 'Risiti', path: '/risiti' },
   { label: 'M-Pesa', path: '/mpesa' },
+  { label: 'Vinywaji', path: '/vinywaji' },
   { label: 'Wateja', path: '/wateja' },
   { label: 'Wauzaji', path: '/wauzaji' },
   { label: 'Matumizi', path: '/matumizi' },
@@ -29,9 +30,9 @@ export function BottomNav() {
   const [moreOpen, setMoreOpen] = useState(false)
   const { myMembership } = useAuth()
   const { hasPermission } = usePermissions()
-  const role = myMembership?.role
-  const mainItems = MAIN_ITEMS.filter(item => canAccessPath(role, item.path, hasPermission))
-  const moreItems = MORE_ITEMS.filter(item => canAccessPath(role, item.path, hasPermission))
+  const roles = membershipRoles(myMembership)
+  const mainItems = MAIN_ITEMS.filter(item => canAccessPath(roles, item.path, hasPermission))
+  const moreItems = MORE_ITEMS.filter(item => canAccessPath(roles, item.path, hasPermission))
 
   return (
     <>

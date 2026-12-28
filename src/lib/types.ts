@@ -36,6 +36,7 @@ export type NotificationType =
   | 'TRANSFER_PENDING'
   | 'TRANSFER_RECEIVED'
   | 'LARGE_SALE'
+  | 'CHAT_MESSAGE'
 
 // ============================================================
 // Database row types
@@ -80,6 +81,7 @@ export interface BusinessMember {
   branch_id: string | null
   user_id: string
   role: UserRole
+  extra_roles?: UserRole[] | null
   pin_hash: string | null
   is_active: boolean
   wadhifa: string | null

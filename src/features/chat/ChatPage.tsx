@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatDateTime } from '../../lib/utils'
-import { CornerUpLeft, MessageCircle, Send, Trash2, X } from 'lucide-react'
+import { CornerUpLeft, Eraser, MessageCircle, Send, Trash2, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 interface StaffMessage {
@@ -27,6 +27,7 @@ export function ChatPage() {
   const [replyTo, setReplyTo] = useState<StaffMessage | null>(null)
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
+  const [clearing, setClearing] = useState(false)
 
   const me = user?.id ?? ''
   const mentionQuery = draft.match(/(^|\s)@([^\n@]*)$/)?.[2] ?? null
@@ -86,6 +87,12 @@ export function ChatPage() {
 
     void loadPeople()
     void loadGroup()
+    void supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('business_id', activeBusiness.id)
+      .eq('type', 'CHAT_MESSAGE')
+      .eq('is_read', false)
     const channel = supabase
       .channel(`staff-group-${activeBusiness.id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'staff_messages', filter: `business_id=eq.${activeBusiness.id}` }, payload => {
@@ -142,6 +149,21 @@ export function ChatPage() {
     setMessages(current => current.some(item => item.id === data.id) ? current : [...current, data])
   }
 
+  async function clearChats() {
+    if (!activeBusiness) return
+    if (!confirm('Futa mazungumzo yote ya biashara hii kwenye akaunti yako? Wengine wataendelea kuyaona.')) return
+    setClearing(true)
+    const { error } = await supabase.rpc('fn_clear_my_chats', { p_business_id: activeBusiness.id })
+    setClearing(false)
+    if (error) {
+      toast.error('Imeshindwa kufuta mazungumzo')
+      return
+    }
+    setMessages([])
+    setReplyTo(null)
+    toast.success('Mazungumzo yamefutwa kwenye akaunti yako')
+  }
+
   async function hideMessage(id: string) {
     const { error } = await supabase.from('staff_message_hides').insert({ message_id: id, user_id: me })
     if (error) toast.error('Imeshindwa kufuta ujumbe')
@@ -160,6 +182,9 @@ export function ChatPage() {
           <h1 className="page-title">Mazungumzo</h1>
           <p className="page-subtitle">Kikundi cha {activeBusiness?.name ?? 'biashara'} — gusa ujumbe ujibu, au andika @ kumtag mtu</p>
         </div>
+        <button type="button" className="btn btn-secondary" onClick={() => void clearChats()} disabled={clearing || messages.length === 0}>
+          <Eraser size={16} /> {clearing ? 'Inafuta...' : 'Futa mazungumzo'}
+        </button>
       </div>
       <div className="message-shell message-group message-open">
         <div className="chat-thread">

@@ -20,6 +20,7 @@ interface MemberRow {
   branch_id: string | null
   user_id: string
   role: string
+  extra_roles?: string[] | null
   is_active: boolean
   wadhifa: string | null
   username: string | null
@@ -172,6 +173,51 @@ const roleColors: Record<string, string> = {
   MPESA_AGENT: '#DB2777',
 }
 
+const STAFF_ROLES = ['MANAGER', 'ACCOUNTANT', 'CASHIER', 'STOREKEEPER', 'MPESA_AGENT']
+
+function mergeRolePermissions(primary: string, extra: string[]) {
+  return [...new Set([primary, ...extra].flatMap(role => DEFAULT_PERMISSIONS_BY_ROLE[role] ?? []))]
+}
+
+function ExtraRolePicker({
+  primary,
+  selected,
+  onChange,
+}: {
+  primary: string
+  selected: string[]
+  onChange: (roles: string[]) => void
+}) {
+  return (
+    <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+      <label className="form-label">Wadhifa wa ziada</label>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {STAFF_ROLES.filter(role => role !== primary).map(role => {
+          const active = selected.includes(role)
+          return (
+            <button
+              key={role}
+              type="button"
+              onClick={() => onChange(active ? selected.filter(item => item !== role) : [...selected, role])}
+              style={{
+                padding: '4px 10px', borderRadius: 100, fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer',
+                background: active ? roleColors[role] : roleColors[role] + '20',
+                color: active ? '#fff' : roleColors[role],
+                border: `1.5px solid ${roleColors[role]}`,
+              }}
+            >
+              {ROLE_LABELS[role]}
+            </button>
+          )
+        })}
+      </div>
+      <span style={{ fontSize: '0.72rem', color: 'var(--color-text-muted)' }}>
+        Unaweza kumpa mfanyakazi wadhifa zaidi ya mmoja, kwenye tawi moja au matawi yote.
+      </span>
+    </div>
+  )
+}
+
 // ─── Activity Modal ────────────────────────────────────────────────────────
 function ActivityModal({ member, onClose }: { member: MemberRow; onClose: () => void }) {
   const { activeBusiness } = useAuth()
@@ -279,6 +325,8 @@ export function EmployeesPage() {
   const [createPermissions, setCreatePermissions] = useState<string[]>([])
   const [editPermissions, setEditPermissions] = useState<string[]>([])
   const [editOnlyPermissions, setEditOnlyPermissions] = useState<string[]>([])
+  const [createExtraRoles, setCreateExtraRoles] = useState<string[]>([])
+  const [editExtraRoles, setEditExtraRoles] = useState<string[]>([])
 
   const [showPw, setShowPw] = useState(false)
   const [showConfirmPw, setShowConfirmPw] = useState(false)
@@ -297,8 +345,10 @@ export function EmployeesPage() {
 
   // When role changes in create form, set default permissions
   const watchCreateRole = createForm.watch('role')
+  const watchEditRole = editForm.watch('role')
   useEffect(() => {
-    setCreatePermissions(DEFAULT_PERMISSIONS_BY_ROLE[watchCreateRole] ?? [])
+    setCreateExtraRoles(current => current.filter(role => role !== watchCreateRole))
+    setCreatePermissions(mergeRolePermissions(watchCreateRole, createExtraRoles.filter(role => role !== watchCreateRole)))
   }, [watchCreateRole])
 
   async function loadMembers() {
@@ -348,17 +398,13 @@ export function EmployeesPage() {
 
   // ─── Create Employee ─────────────────────────────────────────────────────
   async function onCreateEmployee(data: CreateForm) {
-    if (['CASHIER', 'STOREKEEPER', 'MPESA_AGENT'].includes(data.role) && !data.branch_id) {
-      toast.error('Chagua tawi la mfanyakazi huyu')
-      return
-    }
     if (data.password !== data.confirm_password) {
       createForm.setError('confirm_password', { message: 'Maneno ya siri hayafanani' })
       return
     }
     try {
       // Create employee using existing RPC (without PIN param)
-      const { error } = await supabase.rpc('fn_create_employee', {
+      const { data: created, error } = await supabase.rpc('fn_create_employee', {
         p_business_id: activeBusiness!.id,
         p_branch_id: data.branch_id || '00000000-0000-0000-0000-000000000000',
         p_full_name: data.full_name,
@@ -371,11 +417,20 @@ export function EmployeesPage() {
         p_permissions: createPermissions,
       })
       if (error) throw error
+      const memberId = created?.member_id as string | undefined
+      if (memberId && createExtraRoles.length > 0) {
+        const { error: roleError } = await supabase.rpc('fn_set_employee_roles', {
+          p_member_id: memberId,
+          p_extra_roles: createExtraRoles.filter(role => role !== data.role),
+        })
+        if (roleError) throw roleError
+      }
 
       toast.success(`✓ Mfanyakazi ${data.full_name} ameundwa. Barua pepe: ${data.username}`)
       setCreateModal(false)
       createForm.reset({ role: 'CASHIER', is_active: true, branch_id: '' })
       setCreatePermissions(DEFAULT_PERMISSIONS_BY_ROLE['CASHIER'])
+      setCreateExtraRoles([])
       loadMembers()
     } catch (err: any) {
       toast.error(err.message ?? 'Hitilafu imetokea')
@@ -393,15 +448,12 @@ export function EmployeesPage() {
       is_active: m.is_active,
     })
     setEditPermissions(m.permissions ?? [])
+    setEditExtraRoles((m.extra_roles ?? []).filter(role => role !== m.role))
     setEditModal(m)
   }
 
   async function onEditEmployee(data: EditForm) {
     if (!editModal) return
-    if (['CASHIER', 'STOREKEEPER', 'MPESA_AGENT'].includes(data.role) && !data.branch_id) {
-      toast.error('Chagua tawi la mfanyakazi huyu')
-      return
-    }
     try {
       const { error } = await supabase.rpc('fn_update_employee', {
         p_member_id: editModal.id,
@@ -414,6 +466,11 @@ export function EmployeesPage() {
         p_permissions: editPermissions,
       })
       if (error) throw error
+      const { error: roleError } = await supabase.rpc('fn_set_employee_roles', {
+        p_member_id: editModal.id,
+        p_extra_roles: editExtraRoles.filter(role => role !== data.role),
+      })
+      if (roleError) throw roleError
       toast.success('✓ Taarifa za mfanyakazi zimesasishwa')
       setEditModal(null)
       loadMembers()
@@ -517,9 +574,11 @@ export function EmployeesPage() {
   }
 
   // Count non-admin workers
-  const branchMembers = members.filter(m => m.role === 'OWNER_ADMIN' || m.branch_id === activeBranch?.id)
+  const branchMembers = members.filter(m => m.role === 'OWNER_ADMIN' || !m.branch_id || m.branch_id === activeBranch?.id)
   const workerCount = branchMembers.filter(m => m.role !== 'OWNER_ADMIN').length
-  const visibleMembers = roleFilter ? branchMembers.filter(m => m.role === roleFilter) : branchMembers
+  const visibleMembers = roleFilter
+    ? branchMembers.filter(m => m.role === roleFilter || (m.extra_roles ?? []).includes(roleFilter))
+    : branchMembers
   const memberPageSize = 10
   const memberPageCount = Math.max(1, Math.ceil(visibleMembers.length / memberPageSize))
   const pagedMembers = visibleMembers.slice(memberPage * memberPageSize, memberPage * memberPageSize + memberPageSize)
@@ -565,7 +624,7 @@ export function EmployeesPage() {
       <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
         {Object.entries(ROLE_LABELS).map(([role, label]) => {
           const active = roleFilter === role
-          const count = branchMembers.filter(m => m.role === role).length
+          const count = branchMembers.filter(m => m.role === role || (m.extra_roles ?? []).includes(role)).length
           return (
             <button
               key={role}
@@ -594,6 +653,7 @@ export function EmployeesPage() {
               <th>Barua pepe</th>
               <th>Wadhifa</th>
               <th>Role</th>
+              <th>Tawi</th>
               <th>Hali</th>
               <th>Mara ya Mwisho</th>
               <th>Vitendo</th>
@@ -603,11 +663,11 @@ export function EmployeesPage() {
           <tbody>
             {loading ? (
               [...Array(4)].map((_, i) => (
-                <tr key={i}>{[...Array(9)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
+                <tr key={i}>{[...Array(10)].map((_, j) => <td key={j}><div className="skeleton skeleton-text" /></td>)}</tr>
               ))
             ) : visibleMembers.length === 0 ? (
               <tr>
-                <td colSpan={9}>
+                <td colSpan={10}>
                   <div className="empty-state" style={{ padding: '40px 0' }}>
                     <div className="empty-state-icon"><UserCheck size={28} /></div>
                     <h3>{roleFilter ? `Hakuna ${ROLE_LABELS[roleFilter] ?? 'wafanyakazi'}` : 'Hakuna wafanyakazi bado'}</h3>
@@ -636,12 +696,25 @@ export function EmployeesPage() {
                 </td>
                 <td style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>{m.wadhifa ?? '—'}</td>
                 <td>
-                  <span style={{
-                    padding: '3px 10px', borderRadius: 100, fontSize: '0.75rem', fontWeight: 600,
-                    background: roleColors[m.role] + '20', color: roleColors[m.role],
-                  }}>
-                    {ROLE_LABELS[m.role] ?? m.role}
-                  </span>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                    <span style={{
+                      padding: '3px 10px', borderRadius: 100, fontSize: '0.75rem', fontWeight: 600,
+                      background: roleColors[m.role] + '20', color: roleColors[m.role],
+                    }}>
+                      {ROLE_LABELS[m.role] ?? m.role}
+                    </span>
+                    {(m.extra_roles ?? []).map(role => (
+                      <span key={role} style={{
+                        padding: '3px 10px', borderRadius: 100, fontSize: '0.75rem', fontWeight: 600,
+                        background: roleColors[role] + '20', color: roleColors[role],
+                      }}>
+                        {ROLE_LABELS[role] ?? role}
+                      </span>
+                    ))}
+                  </div>
+                </td>
+                <td style={{ fontSize: '0.8125rem' }}>
+                  {m.role === 'OWNER_ADMIN' || !m.branch_id ? 'Matawi yote' : (m.branches?.name ?? 'Tawi')}
                 </td>
                 <td>
                   <span className={`badge ${m.is_active ? 'badge-success' : 'badge-danger'}`}>
@@ -823,7 +896,7 @@ export function EmployeesPage() {
                     <div className="form-group">
                       <label className="form-label">Tawi</label>
                       <select className="form-control" {...createForm.register('branch_id')}>
-                        <option value="">Matawi yote (meneja na mhasibu)</option>
+                        <option value="">Matawi yote</option>
                         {branches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                       </select>
                     </div>
@@ -834,6 +907,14 @@ export function EmployeesPage() {
                         <option value="false">Inactive (Imesimamishwa)</option>
                       </select>
                     </div>
+                    <ExtraRolePicker
+                      primary={watchCreateRole}
+                      selected={createExtraRoles}
+                      onChange={roles => {
+                        setCreateExtraRoles(roles)
+                        setCreatePermissions(mergeRolePermissions(watchCreateRole, roles))
+                      }}
+                    />
                   </div>
                 </div>
 
@@ -906,6 +987,14 @@ export function EmployeesPage() {
                       <option value="false">Inactive (Imesimamishwa)</option>
                     </select>
                   </div>
+                  <ExtraRolePicker
+                    primary={watchEditRole || editModal.role}
+                    selected={editExtraRoles.filter(role => role !== (watchEditRole || editModal.role))}
+                    onChange={roles => {
+                      setEditExtraRoles(roles)
+                      setEditPermissions(current => [...new Set([...current, ...mergeRolePermissions(watchEditRole || editModal.role, roles)])])
+                    }}
+                  />
                 </div>
 
                 <div>
@@ -959,6 +1048,8 @@ export function EmployeesPage() {
                 { label: 'Simu', value: viewModal.profiles?.phone ?? '—' },
                 { label: 'Barua pepe', value: viewModal.username ?? '—' },
                 { label: 'Wadhifa', value: viewModal.wadhifa ?? '—' },
+                { label: 'Role', value: [viewModal.role, ...(viewModal.extra_roles ?? [])].map(role => ROLE_LABELS[role] ?? role).join(', ') },
+                { label: 'Tawi', value: viewModal.role === 'OWNER_ADMIN' || !viewModal.branch_id ? 'Matawi yote' : (viewModal.branches?.name ?? 'Tawi') },
                 { label: 'Hali', value: viewModal.is_active ? '✓ Anafanya kazi' : '✗ Amesimamishwa' },
                 { label: 'Mara ya Mwisho', value: viewModal.last_login_at ? formatDateTime(viewModal.last_login_at) : 'Hajaingia' },
                 { label: 'Amejiunga', value: viewModal.created_at ? formatDateTime(viewModal.created_at) : '—' },

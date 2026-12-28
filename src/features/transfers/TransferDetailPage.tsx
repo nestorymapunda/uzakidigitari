@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { usePermissions } from '../../hooks/usePermissions'
-import { canTransferProducts } from '../../lib/access'
+import { canTransferProducts, membershipRoles } from '../../lib/access'
 import { supabase } from '../../lib/supabase'
 import { formatDateTime, TRANSFER_STATUS_LABELS } from '../../lib/utils'
 import { ArrowLeft, Check, X, Send, PackageCheck } from 'lucide-react'
@@ -23,11 +23,11 @@ export function TransferDetailPage() {
   const [receiveModal, setReceiveModal] = useState(false)
   const { register, handleSubmit } = useForm<{ variance_reason: string; items: any[] }>()
 
-  const role = myMembership?.role ?? 'CASHIER'
-  const canApprove = ['OWNER_ADMIN', 'MANAGER'].includes(role)
+  const roles = membershipRoles(myMembership)
+  const canApprove = roles.some(role => role === 'OWNER_ADMIN' || role === 'MANAGER')
   const canReceive = !!transfer
     && activeBranch?.id === transfer.to_branch_id
-    && canTransferProducts(role, hasPermission)
+    && canTransferProducts(roles, hasPermission)
   const canReject = canApprove || (transfer?.status === 'IN_TRANSIT' && canReceive)
 
   useEffect(() => { if (id) loadTransfer() }, [id])

@@ -1,6 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import { canAccessPath, homeForRole } from '../../lib/access'
+import { canAccessPath, homeForRole, membershipRoles } from '../../lib/access'
 import { usePermissions } from '../../hooks/usePermissions'
 import { BrandMark } from '../BrandMark'
 
@@ -58,13 +58,14 @@ export function AuthGuard() {
   }
 
   const role = myMembership?.role
+  const roles = membershipRoles(myMembership)
   const home = homeForRole(role)
 
   if (businesses.length > 0 && location.pathname === '/onboarding') {
     return <Navigate to={home} replace />
   }
 
-  if (role && location.pathname !== '/onboarding' && !canAccessPath(role, location.pathname, hasPermission)) {
+  if (role && location.pathname !== '/onboarding' && !canAccessPath(roles, location.pathname, hasPermission)) {
     return <Navigate to={home} replace />
   }
 

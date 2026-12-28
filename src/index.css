@@ -2459,6 +2459,69 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   .wallet-kpis .kpi-card:last-child { grid-column: 1 / -1; }
 }
 
+.drink-page .page-header { align-items: flex-start; }
+.drink-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.drink-month {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.drink-month .form-control { width: 160px; }
+.drink-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.drink-cats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.drink-cat {
+  text-align: left;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.drink-cat span { font-weight: 700; color: var(--color-text); }
+.drink-cat strong { color: var(--color-brand); font-size: 1.05rem; }
+.drink-cat small { color: var(--color-text-muted); }
+.drink-note, .drink-warn {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.drink-warn { color: var(--color-danger); }
+.drink-wallet-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 900px) {
+  .drink-kpis { grid-template-columns: 1fr 1fr; }
+  .drink-cats { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 640px) {
+  .drink-actions, .drink-month, .drink-month .form-control { width: 100%; }
+  .drink-actions .btn { flex: 1 1 100%; justify-content: center; }
+  .drink-kpis, .drink-cats { grid-template-columns: 1fr; }
+  .drink-page .table-wrapper { margin: 0; }
+  .drink-page table { min-width: 640px; }
+}
+
 @media (max-width: 640px) {
   .wallet-panel-head {
     align-items: flex-start;

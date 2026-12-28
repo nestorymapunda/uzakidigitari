@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { usePermissions } from '../../hooks/usePermissions'
-import { canTransferProducts } from '../../lib/access'
+import { canTransferProducts, membershipRoles } from '../../lib/access'
 import { supabase } from '../../lib/supabase'
 import { formatDateTime, TRANSFER_STATUS_LABELS } from '../../lib/utils'
 import { Plus, X, ArrowLeftRight } from 'lucide-react'
@@ -78,7 +78,7 @@ function ProductSearch({
 export function TransfersPage() {
   const { user, profile, activeBusiness, activeBranch, myMembership } = useAuth()
   const { hasPermission } = usePermissions()
-  const canTransfer = canTransferProducts(myMembership?.role, hasPermission)
+  const canTransfer = canTransferProducts(membershipRoles(myMembership), hasPermission)
   const [transfers, setTransfers] = useState<any[]>([])
   const [transferBranches, setTransferBranches] = useState<Branch[]>([])
   const [loading, setLoading] = useState(true)

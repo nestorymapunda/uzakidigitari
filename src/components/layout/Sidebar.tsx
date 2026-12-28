@@ -2,11 +2,11 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, Package, Boxes, ArrowLeftRight, ShoppingCart,
   FileText, Smartphone, Users, Truck, Receipt, BarChart3,
-  Bell, Settings, GitBranch, ClipboardList, LogOut, ChevronDown, MessageCircle, Wallet, Percent, HandCoins
+  Bell, Settings, GitBranch, ClipboardList, LogOut, ChevronDown, MessageCircle, Wallet, Percent, HandCoins, CupSoda
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { usePermissions } from '../../hooks/usePermissions'
-import { canAccessPath } from '../../lib/access'
+import { canAccessPath, membershipRoles } from '../../lib/access'
 import { BrandMark } from '../BrandMark'
 import { useState } from 'react'
 import { BUSINESS_TYPE_LABELS, ROLE_LABELS } from '../../lib/utils'
@@ -26,6 +26,7 @@ const NAV_ITEMS = [
   { label: 'Risiti za deni', path: '/risiti-za-deni', icon: HandCoins, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER'] },
   { label: 'Risiti za punguzo', path: '/risiti-za-punguzo', icon: Percent, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER'] },
   { label: 'M-Pesa', path: '/mpesa', icon: Smartphone, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','MPESA_AGENT'] },
+  { label: 'Vinywaji', path: '/vinywaji', icon: CupSoda, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER'] },
   { label: 'Matumizi', path: '/matumizi', icon: FileText, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT'] },
   { section: 'CRM' },
   { label: 'Wateja', path: '/wateja', icon: Users, roles: ['OWNER_ADMIN','MANAGER','ACCOUNTANT','CASHIER'] },
@@ -47,6 +48,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
   const navigate = useNavigate()
   const [bizMenuOpen, setBizMenuOpen] = useState(false)
   const userRole = myMembership?.role ?? ''
+  const userRoles = membershipRoles(myMembership)
 
   function handleSwitch(biz: Business) {
     switchBusiness(biz)
@@ -118,7 +120,7 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
       {userRole && (
         <div className="sidebar-role" style={{ padding: '10px 14px 4px' }}>
           <span className="badge badge-brand" style={{ fontSize: '0.68rem', background: 'rgba(13,122,95,0.25)', color: '#9FE0C6' }}>
-            {ROLE_LABELS[userRole]}
+            {userRoles.map(role => ROLE_LABELS[role] ?? role).join(' · ')}
           </span>
         </div>
       )}
@@ -128,10 +130,10 @@ export function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () =>
           if ('section' in item) {
             return <div key={i} className="sidebar-section-label">{item.section}</div>
           }
-          const allowed = !!userRole && (
+          const allowed = userRoles.length > 0 && (
             item.path === '/uhamisho'
-              ? canAccessPath(userRole, '/uhamisho', hasPermission)
-              : (item.roles?.includes(userRole) ?? true)
+              ? canAccessPath(userRoles, '/uhamisho', hasPermission)
+              : (item.roles?.some(role => userRoles.includes(role)) ?? true)
           )
           if (!allowed) return null
           const Icon = item.icon

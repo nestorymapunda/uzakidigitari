@@ -1,0 +1,669 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../../contexts/AuthContext'
+import { supabase } from '../../lib/supabase'
+import { formatDate, formatTZS } from '../../lib/utils'
+import { ListPager, pageRows } from '../../components/ListPager'
+import { CupSoda, Plus, ShoppingBag, Wallet, X } from 'lucide-react'
+import toast from 'react-hot-toast'
+
+type Category = 'SODA' | 'WATER_LARGE' | 'WATER_SMALL' | 'TAKEAWAY_SMALL' | 'TAKEAWAY_LARGE' | 'OTHER'
+type PackKind = 'CRETE' | 'CARTON' | 'ONE'
+type Modal = 'stock' | 'sale' | 'wallet' | 'order' | null
+
+interface StockRow {
+  id: string
+  category: Category
+  product_name: string
+  pack_kind: PackKind
+  pack_count: number
+  pieces: number
+  buy_total: number
+  sell_each: number
+  occurred_on: string
+}
+
+interface SaleRow {
+  id: string
+  category: Category
+  product_name: string
+  pieces: number
+  amount: number
+  sold_on: string
+}
+
+interface WalletRow {
+  id: string
+  kind: 'DEPOSIT' | 'SALE' | 'LOAN_IN' | 'ORDER' | 'LOAN_OUT'
+  amount: number
+  description: string
+  created_at: string
+}
+
+interface OrderRow {
+  id: string
+  order_number: string
+  product_name: string
+  pack_kind: 'CRETE' | 'CARTON'
+  pack_count: number
+  pieces: number
+  total: number
+  created_at: string
+}
+
+const CATEGORIES: { key: Category; label: string; pack: PackKind; packLabel: string; size: number }[] = [
+  { key: 'SODA', label: 'Soda', pack: 'CRETE', packLabel: 'Crete', size: 24 },
+  { key: 'WATER_LARGE', label: 'Maji makubwa', pack: 'CARTON', packLabel: 'Carton', size: 12 },
+  { key: 'WATER_SMALL', label: 'Maji madogo', pack: 'CARTON', packLabel: 'Carton', size: 12 },
+  { key: 'TAKEAWAY_SMALL', label: 'Take away ndogo', pack: 'CARTON', packLabel: 'Carton', size: 12 },
+  { key: 'TAKEAWAY_LARGE', label: 'Take away kubwa', pack: 'CARTON', packLabel: 'Carton', size: 12 },
+  { key: 'OTHER', label: 'Others', pack: 'CARTON', packLabel: 'Carton', size: 12 },
+]
+
+const WALLET_LABEL: Record<WalletRow['kind'], string> = {
+  DEPOSIT: 'Deposit',
+  SALE: 'Mauzo',
+  LOAN_IN: 'Mkopo kutoka wallet',
+  ORDER: 'Oda',
+  LOAN_OUT: 'Rudisha mkopo',
+}
+
+function monthNow() {
+  return new Date().toISOString().slice(0, 7)
+}
+
+function inMonth(date: string, month: string) {
+  return date.slice(0, 7) === month
+}
+
+function productKey(category: string, name: string) {
+  return `${category}::${name.trim().toLowerCase()}`
+}
+
+export function DrinksPage() {
+  const { activeBusiness, activeBranch } = useAuth()
+  const [month, setMonth] = useState(monthNow)
+  const [loading, setLoading] = useState(true)
+  const [stock, setStock] = useState<StockRow[]>([])
+  const [sales, setSales] = useState<SaleRow[]>([])
+  const [walletRows, setWalletRows] = useState<WalletRow[]>([])
+  const [orders, setOrders] = useState<OrderRow[]>([])
+  const [sodaBalance, setSodaBalance] = useState(0)
+  const [mainBalance, setMainBalance] = useState(0)
+  const [modal, setModal] = useState<Modal>(null)
+  const [saving, setSaving] = useState(false)
+  const [stockPage, setStockPage] = useState(0)
+  const [salePage, setSalePage] = useState(0)
+  const [orderPage, setOrderPage] = useState(0)
+  const [walletPage, setWalletPage] = useState(0)
+  const [dayPage, setDayPage] = useState(0)
+
+  const [category, setCategory] = useState<Category>('SODA')
+  const [otherName, setOtherName] = useState('')
+  const [packKind, setPackKind] = useState<PackKind>('CRETE')
+  const [packCount, setPackCount] = useState('1')
+  const [buyTotal, setBuyTotal] = useState('')
+  const [sellEach, setSellEach] = useState('')
+  const [occurredOn, setOccurredOn] = useState(() => new Date().toISOString().slice(0, 10))
+
+  const [saleProduct, setSaleProduct] = useState('')
+  const [salePieces, setSalePieces] = useState('1')
+  const [soldOn, setSoldOn] = useState(() => new Date().toISOString().slice(0, 10))
+
+  const [walletAmount, setWalletAmount] = useState('')
+  const [walletNote, setWalletNote] = useState('')
+  const [walletAction, setWalletAction] = useState<'deposit' | 'borrow' | 'repay'>('deposit')
+
+  const [orderName, setOrderName] = useState('')
+  const [orderPack, setOrderPack] = useState<'CRETE' | 'CARTON'>('CRETE')
+  const [orderCount, setOrderCount] = useState('1')
+  const [orderHint, setOrderHint] = useState('')
+
+  useEffect(() => {
+    if (activeBusiness && activeBranch) {
+      setStockPage(0)
+      setSalePage(0)
+      setOrderPage(0)
+      setWalletPage(0)
+      setDayPage(0)
+      void loadAll()
+    }
+  }, [activeBusiness?.id, activeBranch?.id])
+
+  async function loadAll() {
+    if (!activeBranch) return
+    setLoading(true)
+    const [stockRes, saleRes, walletRes, orderRes, sodaRes, mainRes] = await Promise.all([
+      supabase.from('drink_stock_entries').select('*').eq('branch_id', activeBranch.id).order('occurred_on', { ascending: false }).limit(500),
+      supabase.from('drink_sales').select('*').eq('branch_id', activeBranch.id).order('sold_on', { ascending: false }).limit(500),
+      supabase.from('drink_wallet_entries').select('*').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
+      supabase.from('drink_orders').select('*').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
+      supabase.rpc('fn_drink_wallet_balance', { p_branch_id: activeBranch.id }),
+      supabase.rpc('fn_wallet_balance', { p_branch_id: activeBranch.id }),
+    ])
+    if (stockRes.error || saleRes.error) toast.error('Imeshindwa kupakia vinywaji')
+    setStock((stockRes.data ?? []) as StockRow[])
+    setSales((saleRes.data ?? []) as SaleRow[])
+    setWalletRows((walletRes.data ?? []) as WalletRow[])
+    setOrders((orderRes.data ?? []) as OrderRow[])
+    setSodaBalance(Number(sodaRes.data ?? 0))
+    setMainBalance(Number(mainRes.data ?? 0))
+    setLoading(false)
+  }
+
+  const products = useMemo(() => {
+    const map = new Map<string, { category: Category; name: string; remaining: number; sell: number; cost: number; buy: number; pieces: number }>()
+    for (const row of stock) {
+      const key = productKey(row.category, row.product_name)
+      const current = map.get(key) ?? { category: row.category, name: row.product_name, remaining: 0, sell: Number(row.sell_each), cost: 0, buy: 0, pieces: 0 }
+      current.remaining += Number(row.pieces)
+      current.pieces += Number(row.pieces)
+      current.buy += Number(row.buy_total)
+      current.sell = Number(row.sell_each)
+      map.set(key, current)
+    }
+    for (const row of sales) {
+      const key = productKey(row.category, row.product_name)
+      const current = map.get(key)
+      if (current) current.remaining -= Number(row.pieces)
+    }
+    return [...map.values()].map(item => ({
+      ...item,
+      cost: item.pieces > 0 ? item.buy / item.pieces : 0,
+    }))
+  }, [stock, sales])
+
+  const monthStock = stock.filter(row => inMonth(row.occurred_on, month))
+  const monthSales = sales.filter(row => inMonth(row.sold_on, month))
+  const monthOrders = orders.filter(row => inMonth(row.created_at, month))
+  const monthWallet = walletRows.filter(row => inMonth(row.created_at, month))
+
+  const dayRows = useMemo(() => {
+    const days = new Map<string, Record<Category, number>>()
+    for (const row of monthStock) {
+      const current = days.get(row.occurred_on) ?? { SODA: 0, WATER_LARGE: 0, WATER_SMALL: 0, TAKEAWAY_SMALL: 0, TAKEAWAY_LARGE: 0, OTHER: 0 }
+      current[row.category] += Number(row.pieces)
+      days.set(row.occurred_on, current)
+    }
+    return [...days.entries()].sort((a, b) => b[0].localeCompare(a[0]))
+  }, [monthStock])
+
+  const thamani = products.reduce((sum, item) => sum + Math.max(0, item.remaining) * item.sell, 0)
+  const monthSalesTotal = monthSales.reduce((sum, row) => sum + Number(row.amount), 0)
+  const monthProfit = monthSales.reduce((sum, row) => {
+    const product = products.find(item => item.category === row.category && item.name.toLowerCase() === row.product_name.toLowerCase())
+    return sum + Number(row.amount) - Number(row.pieces) * (product?.cost ?? 0)
+  }, 0)
+
+  const selectedCategory = CATEGORIES.find(item => item.key === category)!
+  const saleChoices = products.filter(item => item.remaining > 0)
+  const selectedSale = saleChoices.find(item => productKey(item.category, item.name) === saleProduct)
+  const orderCost = products.find(item => item.name.toLowerCase() === orderName.trim().toLowerCase())?.cost ?? 0
+  const orderPieces = Number(orderCount || 0) * (orderPack === 'CRETE' ? 24 : 12)
+  const orderTotal = Math.round(orderPieces * orderCost)
+
+  function openStock(next: Category) {
+    const meta = CATEGORIES.find(item => item.key === next)!
+    setCategory(next)
+    setPackKind(meta.pack)
+    setPackCount('1')
+    setOtherName('')
+    setBuyTotal('')
+    setSellEach('')
+    setOccurredOn(new Date().toISOString().slice(0, 10))
+    setModal('stock')
+  }
+
+  async function saveStock() {
+    if (!activeBranch) return
+    setSaving(true)
+    const { error } = await supabase.rpc('fn_drink_add_stock', {
+      p_branch_id: activeBranch.id,
+      p_category: category,
+      p_product_name: category === 'OTHER' ? otherName : selectedCategory.label,
+      p_pack_kind: packKind,
+      p_pack_count: Number(packCount),
+      p_buy_total: Number(buyTotal),
+      p_sell_each: Number(sellEach),
+      p_occurred_on: occurredOn,
+    })
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    toast.success('Stock ya vinywaji imeongezwa')
+    setModal(null)
+    void loadAll()
+  }
+
+  async function saveSale() {
+    if (!activeBranch || !selectedSale) {
+      toast.error('Chagua kinywaji kilichopo kwenye stock')
+      return
+    }
+    setSaving(true)
+    const { error } = await supabase.rpc('fn_drink_record_sale', {
+      p_branch_id: activeBranch.id,
+      p_category: selectedSale.category,
+      p_product_name: selectedSale.name,
+      p_pieces: Number(salePieces),
+      p_sold_on: soldOn,
+    })
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    toast.success('Mauzo ya vinywaji yamehifadhiwa')
+    setModal(null)
+    void loadAll()
+  }
+
+  async function saveWallet() {
+    if (!activeBranch) return
+    setSaving(true)
+    const amount = Number(walletAmount)
+    const rpc = walletAction === 'deposit' ? 'fn_drink_deposit' : walletAction === 'borrow' ? 'fn_drink_borrow' : 'fn_drink_repay'
+    const payload = walletAction === 'repay'
+      ? { p_branch_id: activeBranch.id, p_amount: amount }
+      : { p_branch_id: activeBranch.id, p_amount: amount, p_description: walletNote }
+    const { error } = await supabase.rpc(rpc, payload)
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    toast.success(walletAction === 'deposit' ? 'Pesa zimewekwa kwenye wallet ya soda' : walletAction === 'borrow' ? 'Mkopo umeingia kwenye wallet ya soda' : 'Mkopo umerudishwa kwenye wallet')
+    setWalletAmount('')
+    setWalletNote('')
+    void loadAll()
+  }
+
+  async function saveOrder() {
+    if (!activeBranch) return
+    setSaving(true)
+    const { data, error } = await supabase.rpc('fn_drink_place_order', {
+      p_branch_id: activeBranch.id,
+      p_product_name: orderName,
+      p_pack_kind: orderPack,
+      p_pack_count: Number(orderCount),
+    })
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    if (data?.needs_funds) {
+      setOrderHint(data.message)
+      toast.error(data.message)
+      return
+    }
+    toast.success(`Oda ${data.order_number} imelipwa`)
+    setModal(null)
+    setOrderHint('')
+    void loadAll()
+  }
+
+  return (
+    <div className="drink-page">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Vinywaji</h1>
+          <p className="page-subtitle">{activeBranch?.name ?? 'Tawi'} · stock, mauzo, na wallet ya soda</p>
+        </div>
+        <div className="drink-actions">
+          <label className="drink-month">
+            Mwezi
+            <input className="form-control" type="month" value={month} onChange={event => { setMonth(event.target.value); setStockPage(0); setSalePage(0); setOrderPage(0); setDayPage(0); setWalletPage(0) }} />
+          </label>
+          <button type="button" className="btn btn-secondary" onClick={() => { setSaleProduct(''); setSalePieces('1'); setModal('sale') }}>
+            <ShoppingBag size={16} /> Mauzo ya siku
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => { setWalletAction('deposit'); setModal('wallet') }}>
+            <Wallet size={16} /> Wallet ya soda
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => { setOrderHint(''); setModal('order') }}>
+            <Plus size={16} /> Oda ya vinywaji
+          </button>
+        </div>
+      </div>
+
+      <div className="drink-kpis">
+        <article className="kpi-card">
+          <div className="kpi-label">Thamani ya vinywaji</div>
+          <div className="kpi-value">{formatTZS(thamani)}</div>
+          <div className="kpi-change">Stock iliyobaki kwa bei ya kuuza</div>
+        </article>
+        <article className="kpi-card">
+          <div className="kpi-label">Faida ya mwezi</div>
+          <div className="kpi-value">{formatTZS(monthProfit)}</div>
+          <div className="kpi-change">Mauzo pungufu gharama ya ununuzi</div>
+        </article>
+        <article className="kpi-card">
+          <div className="kpi-label">Mauzo ya mwezi</div>
+          <div className="kpi-value">{formatTZS(monthSalesTotal)}</div>
+          <div className="kpi-change">{monthSales.length} rekodi za mauzo</div>
+        </article>
+        <article className="kpi-card">
+          <div className="kpi-label">Wallet ya soda</div>
+          <div className="kpi-value">{formatTZS(sodaBalance)}</div>
+          <div className="kpi-change">Wallet kuu: {formatTZS(mainBalance)}</div>
+        </article>
+      </div>
+
+      <div className="drink-cats">
+        {CATEGORIES.map(item => {
+          const remaining = products.filter(product => product.category === item.key).reduce((sum, product) => sum + Math.max(0, product.remaining), 0)
+          return (
+            <button key={item.key} type="button" className="drink-cat" onClick={() => openStock(item.key)}>
+              <span>{item.label}</span>
+              <strong>{remaining} vipande</strong>
+              <small>Ongeza {item.packLabel.toLowerCase()} au moja moja</small>
+            </button>
+          )
+        })}
+      </div>
+
+      <section className="wallet-panel">
+        <div className="wallet-panel-head">
+          <div>
+            <h2>Jedwali la vinywaji</h2>
+            <p>Vipande vilivyoongezwa kwa siku, mwezi, na mwaka</p>
+          </div>
+        </div>
+        <div className="wallet-panel-body">
+          <div className="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tarehe</th>
+                  <th>Soda</th>
+                  <th>Maji makubwa</th>
+                  <th>Maji madogo</th>
+                  <th>Take away ndogo</th>
+                  <th>Take away kubwa</th>
+                  <th>Others</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={7}>Inapakia...</td></tr>
+                ) : dayRows.length === 0 ? (
+                  <tr><td colSpan={7}><div className="empty-state wallet-empty"><CupSoda size={24} /><h3>Hakuna stock ya mwezi huu</h3></div></td></tr>
+                ) : pageRows(dayRows, dayPage).map(([day, counts]) => (
+                  <tr key={day}>
+                    <td>{formatDate(day)}</td>
+                    <td>{counts.SODA || '—'}</td>
+                    <td>{counts.WATER_LARGE || '—'}</td>
+                    <td>{counts.WATER_SMALL || '—'}</td>
+                    <td>{counts.TAKEAWAY_SMALL || '—'}</td>
+                    <td>{counts.TAKEAWAY_LARGE || '—'}</td>
+                    <td>{counts.OTHER || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ListPager page={dayPage} total={dayRows.length} onPage={setDayPage} />
+        </div>
+      </section>
+
+      <section className="wallet-panel">
+        <div className="wallet-panel-head">
+          <div>
+            <h2>Rekodi za kuongeza stock</h2>
+            <p>{monthStock.length} rekodi mwezi huu</p>
+          </div>
+        </div>
+        <div className="wallet-panel-body">
+          <div className="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tarehe</th>
+                  <th>Aina</th>
+                  <th>Jina</th>
+                  <th>Kifurushi</th>
+                  <th>Vipande</th>
+                  <th>Bei ya ununuzi</th>
+                  <th>Bei ya kuuza</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthStock.length === 0 ? (
+                  <tr><td colSpan={7}><div className="empty-state wallet-empty"><h3>Hakuna rekodi</h3></div></td></tr>
+                ) : pageRows(monthStock, stockPage).map(row => (
+                  <tr key={row.id}>
+                    <td>{formatDate(row.occurred_on)}</td>
+                    <td>{CATEGORIES.find(item => item.key === row.category)?.label}</td>
+                    <td>{row.product_name}</td>
+                    <td>{row.pack_kind === 'ONE' ? 'Moja moja' : row.pack_kind === 'CRETE' ? 'Crete' : 'Carton'} · {row.pack_count}</td>
+                    <td>{row.pieces}</td>
+                    <td>{formatTZS(Number(row.buy_total))}</td>
+                    <td>{formatTZS(Number(row.sell_each))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <ListPager page={stockPage} total={monthStock.length} onPage={setStockPage} />
+        </div>
+      </section>
+
+      <div className="wallet-split">
+        <section className="wallet-panel">
+          <div className="wallet-panel-head">
+            <div>
+              <h2>Mauzo ya kila siku</h2>
+              <p>Jumla ya mwezi: {formatTZS(monthSalesTotal)}</p>
+            </div>
+          </div>
+          <div className="wallet-panel-body">
+            <div className="table-wrapper">
+              <table>
+                <thead><tr><th>Tarehe</th><th>Kinywaji</th><th>Vipande</th><th>Kiasi</th></tr></thead>
+                <tbody>
+                  {monthSales.length === 0 ? (
+                    <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna mauzo mwezi huu</h3></div></td></tr>
+                  ) : pageRows(monthSales, salePage).map(row => (
+                    <tr key={row.id}>
+                      <td>{formatDate(row.sold_on)}</td>
+                      <td>{row.product_name}</td>
+                      <td>{row.pieces}</td>
+                      <td>{formatTZS(Number(row.amount))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ListPager page={salePage} total={monthSales.length} onPage={setSalePage} />
+          </div>
+        </section>
+
+        <section className="wallet-panel">
+          <div className="wallet-panel-head">
+            <div>
+              <h2>Oda za vinywaji</h2>
+              <p>{monthOrders.length} oda mwezi huu</p>
+            </div>
+          </div>
+          <div className="wallet-panel-body">
+            <div className="table-wrapper">
+              <table>
+                <thead><tr><th>Tarehe</th><th>Oda</th><th>Kinywaji</th><th>Kiasi</th></tr></thead>
+                <tbody>
+                  {monthOrders.length === 0 ? (
+                    <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna oda mwezi huu</h3></div></td></tr>
+                  ) : pageRows(monthOrders, orderPage).map(row => (
+                    <tr key={row.id}>
+                      <td>{formatDate(row.created_at)}</td>
+                      <td>{row.order_number}</td>
+                      <td>{row.product_name} · {row.pack_count} {row.pack_kind === 'CRETE' ? 'crete' : 'carton'}</td>
+                      <td>{formatTZS(Number(row.total))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ListPager page={orderPage} total={monthOrders.length} onPage={setOrderPage} />
+          </div>
+        </section>
+      </div>
+
+      {modal && (
+        <div className="modal-overlay">
+          <div className="modal" style={{ maxWidth: 520, maxHeight: '92vh', overflowY: 'auto' }}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: '1.05rem' }}>
+                {modal === 'stock' ? `Ongeza ${selectedCategory.label}` : modal === 'sale' ? 'Mauzo ya kila siku' : modal === 'wallet' ? 'Wallet ya soda' : 'Oda ya vinywaji'}
+              </h2>
+              <button className="btn btn-ghost btn-icon" onClick={() => setModal(null)}><X size={20} /></button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {modal === 'stock' && (
+                <>
+                  {category === 'OTHER' && (
+                    <div className="form-group">
+                      <label className="form-label">Jina la bidhaa</label>
+                      <input className="form-control" value={otherName} onChange={event => setOtherName(event.target.value)} placeholder="Andika jina" />
+                    </div>
+                  )}
+                  <div className="form-group">
+                    <label className="form-label">Ongeza kwa</label>
+                    <select className="form-control" value={packKind} onChange={event => setPackKind(event.target.value as PackKind)}>
+                      <option value={selectedCategory.pack}>{selectedCategory.packLabel} · vipande {selectedCategory.size}</option>
+                      <option value="ONE">Moja moja</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">{packKind === 'ONE' ? 'Idadi ya vipande' : `Idadi ya ${selectedCategory.packLabel.toLowerCase()}`}</label>
+                    <input className="form-control" type="number" min="1" value={packCount} onChange={event => setPackCount(event.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Bei ya ununuzi kwa vyote</label>
+                    <input className="form-control" type="number" min="0" value={buyTotal} onChange={event => setBuyTotal(event.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Bei ya kuuza kwa kila kimoja</label>
+                    <input className="form-control" type="number" min="0" value={sellEach} onChange={event => setSellEach(event.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Tarehe</label>
+                    <input className="form-control" type="date" value={occurredOn} onChange={event => setOccurredOn(event.target.value)} />
+                  </div>
+                </>
+              )}
+
+              {modal === 'sale' && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Kinywaji</label>
+                    <select className="form-control" value={saleProduct} onChange={event => setSaleProduct(event.target.value)}>
+                      <option value="">Chagua</option>
+                      {saleChoices.map(item => (
+                        <option key={productKey(item.category, item.name)} value={productKey(item.category, item.name)}>
+                          {item.name} · {item.remaining} vimebaki
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Vipande vilivyouzwa</label>
+                    <input className="form-control" type="number" min="1" value={salePieces} onChange={event => setSalePieces(event.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Tarehe</label>
+                    <input className="form-control" type="date" value={soldOn} onChange={event => setSoldOn(event.target.value)} />
+                  </div>
+                  {selectedSale && (
+                    <p className="drink-note">Kiasi: {formatTZS(Number(salePieces || 0) * selectedSale.sell)}. Stock na thamani zitapungua, na pesa zitaingia wallet ya soda.</p>
+                  )}
+                </>
+              )}
+
+              {modal === 'wallet' && (
+                <>
+                  <p className="drink-note">Salio la wallet ya soda: <strong>{formatTZS(sodaBalance)}</strong>. Wallet kuu: <strong>{formatTZS(mainBalance)}</strong>.</p>
+                  <div className="drink-wallet-tabs">
+                    {(['deposit', 'borrow', 'repay'] as const).map(action => (
+                      <button key={action} type="button" className={`btn ${walletAction === action ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setWalletAction(action)}>
+                        {action === 'deposit' ? 'Weka pesa' : action === 'borrow' ? 'Kopa kutoka wallet' : 'Rudisha mkopo'}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Kiasi</label>
+                    <input className="form-control" type="number" min="1" value={walletAmount} onChange={event => setWalletAmount(event.target.value)} />
+                  </div>
+                  {walletAction !== 'repay' && (
+                    <div className="form-group">
+                      <label className="form-label">Maelezo</label>
+                      <input className="form-control" value={walletNote} onChange={event => setWalletNote(event.target.value)} placeholder="Andika maelezo" />
+                    </div>
+                  )}
+                  <div className="table-wrapper">
+                    <table>
+                      <thead><tr><th>Tarehe</th><th>Aina</th><th>Maelezo</th><th>Kiasi</th></tr></thead>
+                      <tbody>
+                        {monthWallet.length === 0 ? (
+                          <tr><td colSpan={4}>Hakuna muamala mwezi huu</td></tr>
+                        ) : pageRows(monthWallet, walletPage).map(row => (
+                          <tr key={row.id}>
+                            <td>{formatDate(row.created_at)}</td>
+                            <td>{WALLET_LABEL[row.kind]}</td>
+                            <td>{row.description}</td>
+                            <td>{formatTZS(Number(row.amount))}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <ListPager page={walletPage} total={monthWallet.length} onPage={setWalletPage} />
+                </>
+              )}
+
+              {modal === 'order' && (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Jina la kinywaji</label>
+                    <input className="form-control" value={orderName} onChange={event => setOrderName(event.target.value)} placeholder="Mfano: Soda" list="drink-names" />
+                    <datalist id="drink-names">
+                      {products.map(item => <option key={productKey(item.category, item.name)} value={item.name} />)}
+                    </datalist>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Kifurushi</label>
+                    <select className="form-control" value={orderPack} onChange={event => setOrderPack(event.target.value as 'CRETE' | 'CARTON')}>
+                      <option value="CRETE">Crete · vipande 24</option>
+                      <option value="CARTON">Carton · vipande 12</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Idadi</label>
+                    <input className="form-control" type="number" min="1" value={orderCount} onChange={event => setOrderCount(event.target.value)} />
+                  </div>
+                  <p className="drink-note">
+                    Vipande {orderPieces || 0} · gharama {formatTZS(orderTotal || 0)}. Wallet ya soda ina {formatTZS(sodaBalance)}.
+                  </p>
+                  {orderHint && <p className="drink-warn">{orderHint} Unaweza kuweka pesa au kukopa kutoka wallet.</p>}
+                </>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={() => setModal(null)}>Funga</button>
+              {modal === 'stock' && <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveStock()}>{saving ? 'Inahifadhi...' : 'Hifadhi'}</button>}
+              {modal === 'sale' && <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveSale()}>{saving ? 'Inahifadhi...' : 'Hifadhi mauzo'}</button>}
+              {modal === 'wallet' && <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveWallet()}>{saving ? 'Inahifadhi...' : 'Tekeleza'}</button>}
+              {modal === 'order' && (
+                <>
+                  {orderHint && <button type="button" className="btn btn-secondary" onClick={() => { setWalletAction('borrow'); setModal('wallet') }}>Kopa au weka pesa</button>}
+                  <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveOrder()}>{saving ? 'Inatuma...' : 'Lipa oda'}</button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
