@@ -300,6 +300,12 @@ export function DrinksPage() {
   const monthRemovalCost = monthRemovals.reduce((sum, row) => sum + removalValue(row).cost, 0)
   const monthDamageCost = Math.round(monthDamages.reduce((sum, row) => sum + Number(row.pieces) * (drinkPrice(row.category, row.product_name)?.cost ?? 0), 0))
   const monthProfit = monthRemovalSell - monthRemovalCost - monthDamageCost
+  const monthStockBuy = monthStock.reduce((sum, row) => sum + Number(row.buy_total), 0)
+  const monthStockSell = Math.round(monthStock.reduce((sum, row) => sum + Number(row.pieces) * Number(row.sell_each), 0))
+  const removalSellAll = removals.reduce((sum, row) => sum + removalValue(row).sell, 0)
+  const recordedDrinkMoney = sales.reduce((sum, row) => sum + Number(row.amount), 0)
+    + deniRows.filter(row => !row.is_paid).reduce((sum, row) => sum + Number(row.amount), 0)
+  const saleRoom = Math.max(0, removalSellAll - recordedDrinkMoney)
 
   const selectedCategory = CATEGORIES.find(item => item.key === category)!
   const removeChoices = products.filter(item => item.category === category && item.remaining > 0)
@@ -363,6 +369,10 @@ export function DrinksPage() {
     const amount = Number(saleAmount)
     if (!amount || amount <= 0) {
       toast.error('Weka kiasi cha mauzo')
+      return
+    }
+    if (amount > saleRoom) {
+      toast.error(`Pesa hizi zinazidi thamani ya stock iliyoondolewa. Unaweza kuweka hadi ${formatTZS(saleRoom)}.`)
       return
     }
     if (saleKind === 'deni' && !deniName.trim()) {
@@ -542,22 +552,6 @@ export function DrinksPage() {
       )}
 
       {!recordPage && (
-      <section className="drink-profit">
-        <div className="drink-profit-head">
-          <h2>Faida ya mwezi</h2>
-          <p>Inahesabiwa kutoka stock iliyoondolewa: bei ya kuuza pungufu bei ya ununuzi. Vilivyoharibika vinapunguza faida kwa gharama ya ununuzi.</p>
-        </div>
-        <div className="drink-profit-rows">
-          <div><span>Thamani ya kuuza ya stock iliyotoka</span><strong>{formatTZS(monthRemovalSell)}</strong></div>
-          <div><span>Gharama ya ununuzi ya stock iliyotoka</span><strong>{formatTZS(monthRemovalCost)}</strong></div>
-          <div><span>Hasara ya vilivyoharibika</span><strong>{formatTZS(monthDamageCost)}</strong></div>
-          <div className="drink-profit-total"><span>Faida ya mwezi</span><strong style={{ color: monthProfit < 0 ? 'var(--color-danger)' : '#0A5C45' }}>{formatTZS(monthProfit)}</strong></div>
-          <div><span>Pesa za mauzo zilizorekodiwa</span><strong>{formatTZS(monthSalesTotal)}</strong></div>
-        </div>
-      </section>
-      )}
-
-      {!recordPage && (
       <section className="drink-stock-box">
         <div className="drink-stock-box-head">
           <h2>Stock ya vinywaji</h2>
@@ -672,6 +666,15 @@ export function DrinksPage() {
                   </tr>
                 ))}
               </tbody>
+              {monthStock.length > 0 && (
+                <tfoot>
+                  <tr>
+                    <td colSpan={5}>Jumla</td>
+                    <td>{formatTZS(monthStockBuy)}</td>
+                    <td>{formatTZS(monthStockSell)}</td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
           <ListPager page={stockPage} total={monthStock.length} onPage={setStockPage} />
@@ -721,6 +724,16 @@ export function DrinksPage() {
                   )
                 })}
               </tbody>
+              {monthRemovals.length > 0 && (
+                <tfoot>
+                  <tr>
+                    <td colSpan={5}>Jumla</td>
+                    <td>{formatTZS(monthRemovalSell)}</td>
+                    <td>{formatTZS(monthRemovalCost)}</td>
+                    <td>{formatTZS(monthRemovalSell - monthRemovalCost)}</td>
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
           <ListPager page={removalPage} total={monthRemovals.length} onPage={setRemovalPage} />
@@ -995,6 +1008,9 @@ export function DrinksPage() {
                     <label className="form-label">Tarehe</label>
                     <input className="form-control" type="date" value={soldOn} onChange={event => setSoldOn(event.target.value)} />
                   </div>
+                  <p className="drink-note">
+                    Pesa zinazoruhusiwa sasa: <strong>{formatTZS(saleRoom)}</strong>. Kikomo ni thamani ya kuuza ya stock iliyoondolewa, pungufu mauzo na deni vilivyorekodiwa.
+                  </p>
                   <p className="drink-note">
                     {saleKind === 'deni'
                       ? 'Deni halihifadhiwi kwenye mauzo ya mwezi mpaka mteja alipe.'
