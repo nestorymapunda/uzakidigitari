@@ -233,13 +233,14 @@ export function DrinksPage() {
   }
 
   const products = useMemo(() => {
-    const map = new Map<string, { category: Category; name: string; remaining: number; sell: number; cost: number; buy: number; pieces: number }>()
+    const map = new Map<string, { category: Category; name: string; remaining: number; sell: number; sellAvg: number; sellValue: number; cost: number; buy: number; pieces: number }>()
     for (const row of stock) {
       const key = productKey(row.category, row.product_name)
-      const current = map.get(key) ?? { category: row.category, name: row.product_name, remaining: 0, sell: Number(row.sell_each), cost: 0, buy: 0, pieces: 0 }
+      const current = map.get(key) ?? { category: row.category, name: row.product_name, remaining: 0, sell: Number(row.sell_each), sellAvg: 0, sellValue: 0, cost: 0, buy: 0, pieces: 0 }
       current.remaining += Number(row.pieces)
       current.pieces += Number(row.pieces)
       current.buy += Number(row.buy_total)
+      current.sellValue += Number(row.pieces) * Number(row.sell_each)
       current.sell = Number(row.sell_each)
       map.set(key, current)
     }
@@ -262,6 +263,7 @@ export function DrinksPage() {
     return [...map.values()].map(item => ({
       ...item,
       cost: item.pieces > 0 ? item.buy / item.pieces : 0,
+      sellAvg: item.pieces > 0 ? item.sellValue / item.pieces : item.sell,
     }))
   }, [stock, sales, removals, damages])
 
@@ -286,11 +288,18 @@ export function DrinksPage() {
 
   const thamani = products.reduce((sum, item) => sum + Math.max(0, item.remaining) * item.sell, 0)
   const monthSalesTotal = monthSales.reduce((sum, row) => sum + Number(row.amount), 0)
-  const drinkCost = (category: Category, name: string) => products.find(item => item.category === category && item.name.toLowerCase() === name.toLowerCase())?.cost ?? 0
-  const monthRemovalCost = monthRemovals.reduce((sum, row) => sum + Number(row.pieces) * drinkCost(row.category, row.product_name), 0)
-  const monthDamageCost = monthDamages.reduce((sum, row) => sum + Number(row.pieces) * drinkCost(row.category, row.product_name), 0)
-  const monthOutCost = monthRemovalCost + monthDamageCost
-  const monthProfit = monthSalesTotal - monthOutCost
+  const drinkPrice = (category: Category, name: string) => products.find(item => item.category === category && item.name.toLowerCase() === name.toLowerCase())
+  const removalValue = (row: RemovalRow) => {
+    const price = drinkPrice(row.category, row.product_name)
+    const pieces = Number(row.pieces)
+    const sell = Math.round(pieces * (price?.sellAvg ?? 0))
+    const cost = Math.round(pieces * (price?.cost ?? 0))
+    return { pieces, sell, cost, profit: sell - cost }
+  }
+  const monthRemovalSell = monthRemovals.reduce((sum, row) => sum + removalValue(row).sell, 0)
+  const monthRemovalCost = monthRemovals.reduce((sum, row) => sum + removalValue(row).cost, 0)
+  const monthDamageCost = Math.round(monthDamages.reduce((sum, row) => sum + Number(row.pieces) * (drinkPrice(row.category, row.product_name)?.cost ?? 0), 0))
+  const monthProfit = monthRemovalSell - monthRemovalCost - monthDamageCost
 
   const selectedCategory = CATEGORIES.find(item => item.key === category)!
   const removeChoices = products.filter(item => item.category === category && item.remaining > 0)
@@ -517,13 +526,12 @@ export function DrinksPage() {
         </article>
         <article className="kpi-card">
           <div className="kpi-label">Faida ya mwezi</div>
-          <div className="kpi-value" style={{ color: monthProfit < 0 ? 'var(--color-danger)' : undefined }}>{formatTZS(monthProfit)}</div>
-          <div className="kpi-change">Mauzo {formatTZS(monthSalesTotal)} pungufu gharama {formatTZS(monthOutCost)}</div>
+          <div className="kpi-value" style={{ color: monthProfit < 0 ? 'var(--color-danger)' : '#0A5C45' }}>{formatTZS(monthProfit)}</div>
+          <div className="kpi-change">Bei ya kuuza {formatTZS(monthRemovalSell)} pungufu gharama {formatTZS(monthRemovalCost + monthDamageCost)}</div>
         </article>
         <article className="kpi-card">
           <div className="kpi-label">Mauzo ya mwezi</div>
           <div className="kpi-value">{formatTZS(monthSalesTotal)}</div>
-          <div className="kpi-change">{monthSales.length} rekodi za mauzo</div>
         </article>
         <article className="kpi-card">
           <div className="kpi-label">Wallet ya soda</div>
@@ -531,6 +539,22 @@ export function DrinksPage() {
           <div className="kpi-change">Wallet kuu: {formatTZS(mainBalance)}</div>
         </article>
       </div>
+      )}
+
+      {!recordPage && (
+      <section className="drink-profit">
+        <div className="drink-profit-head">
+          <h2>Faida ya mwezi</h2>
+          <p>Inahesabiwa kutoka stock iliyoondolewa: bei ya kuuza pungufu bei ya ununuzi. Vilivyoharibika vinapunguza faida kwa gharama ya ununuzi.</p>
+        </div>
+        <div className="drink-profit-rows">
+          <div><span>Thamani ya kuuza ya stock iliyotoka</span><strong>{formatTZS(monthRemovalSell)}</strong></div>
+          <div><span>Gharama ya ununuzi ya stock iliyotoka</span><strong>{formatTZS(monthRemovalCost)}</strong></div>
+          <div><span>Hasara ya vilivyoharibika</span><strong>{formatTZS(monthDamageCost)}</strong></div>
+          <div className="drink-profit-total"><span>Faida ya mwezi</span><strong style={{ color: monthProfit < 0 ? 'var(--color-danger)' : '#0A5C45' }}>{formatTZS(monthProfit)}</strong></div>
+          <div><span>Pesa za mauzo zilizorekodiwa</span><strong>{formatTZS(monthSalesTotal)}</strong></div>
+        </div>
+      </section>
       )}
 
       {!recordPage && (
@@ -673,20 +697,29 @@ export function DrinksPage() {
                   <th>Jina</th>
                   <th>Kifurushi</th>
                   <th>Vipande</th>
+                  <th>Bei ya kuuza</th>
+                  <th>Gharama</th>
+                  <th>Faida</th>
                 </tr>
               </thead>
               <tbody>
                 {monthRemovals.length === 0 ? (
-                  <tr><td colSpan={5}><div className="empty-state wallet-empty"><h3>Hakuna stock iliyoondolewa mwezi huu</h3></div></td></tr>
-                ) : pageRows(monthRemovals, removalPage).map(row => (
+                  <tr><td colSpan={8}><div className="empty-state wallet-empty"><h3>Hakuna stock iliyoondolewa mwezi huu</h3></div></td></tr>
+                ) : pageRows(monthRemovals, removalPage).map(row => {
+                  const value = removalValue(row)
+                  return (
                   <tr key={row.id}>
                     <td>{formatDate(row.removed_on)}</td>
                     <td>{CATEGORIES.find(item => item.key === row.category)?.label}</td>
                     <td>{row.product_name}</td>
                     <td>{row.pack_kind === 'ONE' ? 'Moja moja' : row.pack_kind === 'CRETE' ? 'Crete' : 'Carton'} · {row.pack_count}</td>
                     <td>{row.pieces}</td>
+                    <td>{formatTZS(value.sell)}</td>
+                    <td>{formatTZS(value.cost)}</td>
+                    <td style={{ fontWeight: 700, color: value.profit < 0 ? 'var(--color-danger)' : '#0A5C45' }}>{formatTZS(value.profit)}</td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>

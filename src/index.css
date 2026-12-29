@@ -2507,6 +2507,39 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   gap: 12px;
   margin-bottom: 16px;
 }
+.drink-profit {
+  border: 1px solid #D7E6DF;
+  border-radius: 16px;
+  background: #fff;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.drink-profit-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.drink-profit-head p {
+  margin: 6px 0 12px;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+}
+.drink-profit-rows {
+  display: grid;
+  gap: 8px;
+}
+.drink-profit-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+.drink-profit-rows span { color: var(--color-text-muted); }
+.drink-profit-total {
+  border-top: 1px solid #D7E6DF;
+  padding-top: 8px;
+  font-weight: 700;
+}
+.drink-profit-total span { color: var(--color-text); }
 .drink-stock-box {
   border: 3px solid #0A5C45;
   border-radius: 16px;
@@ -2609,6 +2642,8 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   .drink-kpis .kpi-card,
   .drink-cat, .drink-record-btn { padding: 12px; }
   .drink-kpis .kpi-value { font-size: 1.05rem; }
+  .drink-profit-rows > div { align-items: flex-start; }
+  .drink-profit-rows span { max-width: 62%; }
   .drink-kpis .kpi-label,
   .drink-kpis .kpi-change,
   .drink-cat small,
