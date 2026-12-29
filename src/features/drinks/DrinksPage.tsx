@@ -286,10 +286,11 @@ export function DrinksPage() {
 
   const thamani = products.reduce((sum, item) => sum + Math.max(0, item.remaining) * item.sell, 0)
   const monthSalesTotal = monthSales.reduce((sum, row) => sum + Number(row.amount), 0)
-  const monthProfit = monthSalesTotal - monthRemovals.reduce((sum, row) => {
-    const product = products.find(item => item.category === row.category && item.name.toLowerCase() === row.product_name.toLowerCase())
-    return sum + Number(row.pieces) * (product?.cost ?? 0)
-  }, 0)
+  const drinkCost = (category: Category, name: string) => products.find(item => item.category === category && item.name.toLowerCase() === name.toLowerCase())?.cost ?? 0
+  const monthRemovalCost = monthRemovals.reduce((sum, row) => sum + Number(row.pieces) * drinkCost(row.category, row.product_name), 0)
+  const monthDamageCost = monthDamages.reduce((sum, row) => sum + Number(row.pieces) * drinkCost(row.category, row.product_name), 0)
+  const monthOutCost = monthRemovalCost + monthDamageCost
+  const monthProfit = monthSalesTotal - monthOutCost
 
   const selectedCategory = CATEGORIES.find(item => item.key === category)!
   const removeChoices = products.filter(item => item.category === category && item.remaining > 0)
@@ -516,8 +517,8 @@ export function DrinksPage() {
         </article>
         <article className="kpi-card">
           <div className="kpi-label">Faida ya mwezi</div>
-          <div className="kpi-value">{formatTZS(monthProfit)}</div>
-          <div className="kpi-change">Mauzo pungufu gharama ya ununuzi</div>
+          <div className="kpi-value" style={{ color: monthProfit < 0 ? 'var(--color-danger)' : undefined }}>{formatTZS(monthProfit)}</div>
+          <div className="kpi-change">Mauzo {formatTZS(monthSalesTotal)} pungufu gharama {formatTZS(monthOutCost)}</div>
         </article>
         <article className="kpi-card">
           <div className="kpi-label">Mauzo ya mwezi</div>

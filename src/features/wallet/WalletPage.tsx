@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatDateTime, formatTZS } from '../../lib/utils'
-import { ArrowRightLeft, ChevronDown, ChevronUp, PiggyBank, Plus, Printer, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, PiggyBank, Plus, Printer, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { ListPager, pageRows } from '../../components/ListPager'
 
@@ -68,27 +69,17 @@ function emptyLine(): OrderLine {
   return { product_name: '', quantity: '1', unit_price: '' }
 }
 
-function panelsStartOpen() {
-  return typeof window === 'undefined' || !window.matchMedia('(max-width: 800px)').matches
-}
-
-function PanelToggle({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {
-  return (
-    <button
-      className="btn btn-secondary btn-sm wallet-panel-toggle"
-      type="button"
-      aria-expanded={open}
-      aria-label={`${open ? 'Ficha' : 'Onyesha'} ${label}`}
-      onClick={onClick}
-    >
-      {open ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-      {open ? 'Ficha' : 'Onyesha'}
-    </button>
-  )
-}
+const WALLET_PAGES = [
+  { path: 'akiba', title: 'Pesa zilizohifadhiwa', note: 'Save money, hamisho, na kutoa pesa' },
+  { path: 'miamala', title: 'Miamala ya wallet', note: 'Deposit, mauzo, oda, na mikopo' },
+  { path: 'oda', title: 'Oda', note: 'Oda zilizolipwa kutoka wallet' },
+] as const
 
 export function WalletPage() {
   const { activeBusiness, activeBranch } = useAuth()
+  const navigate = useNavigate()
+  const { section } = useParams()
+  const walletPageInfo = WALLET_PAGES.find(item => item.path === section)
   const [loading, setLoading] = useState(true)
   const [cashSales, setCashSales] = useState(0)
   const [walletBalance, setWalletBalance] = useState(0)
@@ -105,17 +96,9 @@ export function WalletPage() {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7))
   const [catalog, setCatalog] = useState<{ id: string; name: string; sale_price: number }[]>([])
   const [openSearch, setOpenSearch] = useState<number | null>(null)
-  const [panels, setPanels] = useState(() => {
-    const open = panelsStartOpen()
-    return { savings: open, movements: open, orders: open }
-  })
   const [savingsPage, setSavingsPage] = useState(0)
   const [walletPage, setWalletPage] = useState(0)
   const [orderPage, setOrderPage] = useState(0)
-
-  function togglePanel(key: 'savings' | 'movements' | 'orders') {
-    setPanels(current => ({ ...current, [key]: !current[key] }))
-  }
 
   useEffect(() => {
     if (activeBusiness && activeBranch) {
@@ -257,20 +240,31 @@ export function WalletPage() {
         : modal === 'withdraw' ? 'Toa pesa'
           : 'Make order'
 
+  if (section && !walletPageInfo) return <Navigate to="/wallet" replace />
+
   return (
     <div className="wallet-page">
       <div className="no-print">
+        {walletPageInfo && (
+          <button type="button" className="btn btn-secondary drink-back" onClick={() => navigate('/wallet')}>
+            <ArrowLeft size={16} /> Rudi Wallet
+          </button>
+        )}
         <div className="page-header">
           <div>
-            <h1 className="page-title">Wallet</h1>
+            <h1 className="page-title">{walletPageInfo ? walletPageInfo.title : 'Wallet'}</h1>
+            {walletPageInfo && <p className="page-subtitle">{walletPageInfo.note}</p>}
           </div>
+          {!walletPageInfo && (
           <div className="wallet-page-actions">
             <button className="btn btn-primary" type="button" onClick={() => open('deposit')}><Plus size={16} /> Deposit into wallet</button>
             <button className="btn btn-secondary" type="button" onClick={() => open('order')}><ShoppingBag size={16} /> Make order</button>
             <button className="btn btn-secondary" type="button" onClick={() => open('save')}><PiggyBank size={16} /> Save money</button>
           </div>
+          )}
         </div>
 
+        {!walletPageInfo && (
         <div className="kpi-grid wallet-kpis">
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#0A5C45' }}><Wallet size={20} /></div>
@@ -291,16 +285,27 @@ export function WalletPage() {
             <div className="kpi-change text-muted">Save money, bila kuathiri faida</div>
           </div>
         </div>
+        )}
 
+        {!walletPageInfo && (
+          <div className="wallet-records">
+            {WALLET_PAGES.map(item => (
+              <button key={item.path} type="button" className={`wallet-record-btn wallet-tone-${item.path}`} onClick={() => navigate(`/wallet/${item.path}`)}>
+                <span>{item.title}</span>
+                <small>{item.note}</small>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {walletPageInfo?.path === 'akiba' && (
         <section className="wallet-panel">
           <div className="wallet-panel-head">
             <div>
               <h2>Pesa zilizohifadhiwa</h2>
               <p>Jumla iliyobaki: <strong>{formatTZS(Math.max(0, savingsBalance))}</strong> · {savingsEntries.length} miamala</p>
             </div>
-            <PanelToggle open={panels.savings} label="pesa zilizohifadhiwa" onClick={() => togglePanel('savings')} />
           </div>
-          {panels.savings && (
             <div className="wallet-panel-body">
               <div className="wallet-panel-tools">
                 <label className="text-sm text-muted">Matumizi ya mwezi
@@ -331,19 +336,17 @@ export function WalletPage() {
               </div>
               <ListPager page={savingsPage} total={savingsEntries.length} onPage={setSavingsPage} />
             </div>
-          )}
         </section>
+        )}
 
-        <div className="wallet-split">
+        {walletPageInfo?.path === 'miamala' && (
           <section className="wallet-panel">
             <div className="wallet-panel-head">
               <div>
                 <h2>Miamala ya wallet</h2>
                 <p>{walletEntries.length} miamala</p>
               </div>
-              <PanelToggle open={panels.movements} label="miamala ya wallet" onClick={() => togglePanel('movements')} />
             </div>
-            {panels.movements && (
               <div className="wallet-panel-body">
                 <div className="table-wrapper">
                   <table>
@@ -366,17 +369,17 @@ export function WalletPage() {
                 </div>
                 <ListPager page={walletPage} total={walletEntries.length} onPage={setWalletPage} />
               </div>
-            )}
           </section>
+        )}
+
+        {walletPageInfo?.path === 'oda' && (
           <section className="wallet-panel">
             <div className="wallet-panel-head">
               <div>
                 <h2>Oda</h2>
                 <p>{orders.length} oda</p>
               </div>
-              <PanelToggle open={panels.orders} label="oda" onClick={() => togglePanel('orders')} />
             </div>
-            {panels.orders && (
               <div className="wallet-panel-body">
                 <div className="table-wrapper">
                   <table>
@@ -399,9 +402,8 @@ export function WalletPage() {
                 </div>
                 <ListPager page={orderPage} total={orders.length} onPage={setOrderPage} />
               </div>
-            )}
           </section>
-        </div>
+        )}
       </div>
 
       {printOrder && (

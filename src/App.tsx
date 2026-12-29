@@ -75,6 +75,7 @@ export default function App() {
               <Route path="/uhamisho/:id" element={<TransferDetailPage />} />
               <Route path="/pos" element={<PosPage />} />
               <Route path="/wallet" element={<WalletPage />} />
+              <Route path="/wallet/:section" element={<WalletPage />} />
               <Route path="/vinywaji" element={<DrinksPage />} />
               <Route path="/vinywaji/:section" element={<DrinksPage />} />
               <Route path="/risiti" element={<ReceiptsPage />} />
@@ -87,6 +88,7 @@ export default function App() {
               <Route path="/matumizi" element={<ExpensesPage />} />
               <Route path="/wafanyakazi" element={<EmployeesPage />} />
               <Route path="/ripoti" element={<ReportsPage />} />
+              <Route path="/ripoti/:reportKey" element={<ReportsPage />} />
               <Route path="/arifa" element={<NotificationsPage />} />
               <Route path="/mazungumzo" element={<ChatPage />} />
               <Route path="/mipangilio" element={<SettingsPage />} />

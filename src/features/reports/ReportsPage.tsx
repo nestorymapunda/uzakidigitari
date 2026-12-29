@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatTZS, formatDate } from '../../lib/utils'
 import {
-  BarChart2, Printer, TrendingUp, BarChart3,
+  ArrowLeft, Printer, TrendingUp, BarChart3,
   Wallet, Package, Users, Truck, CreditCard, Smartphone, UserCheck,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -58,7 +59,9 @@ function SalesBars({ points }: { points: DayPoint[] }) {
 
 export function ReportsPage() {
   const { activeBusiness, activeBranch } = useAuth()
-  const [selectedReport, setSelectedReport] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const { reportKey } = useParams()
+  const activeReport = REPORT_TYPES.find(item => item.key === reportKey)
   const [dateFrom, setDateFrom] = useState(() => {
     const d = new Date(); d.setDate(1)
     return d.toISOString().split('T')[0]
@@ -81,8 +84,13 @@ export function ReportsPage() {
   }, [activeBusiness?.id, activeBranch?.id])
 
   useEffect(() => {
-    if (selectedReport && activeBusiness && activeBranch) runReport(selectedReport)
-  }, [dateFrom, dateTo])
+    if (!reportKey) {
+      setReportData(null)
+      setLoading(false)
+      return
+    }
+    if (activeReport && activeBusiness && activeBranch) void runReport(reportKey)
+  }, [reportKey, dateFrom, dateTo, activeBusiness?.id, activeBranch?.id])
 
   async function loadMonthly() {
     if (!activeBusiness || !activeBranch) return
@@ -170,7 +178,6 @@ export function ReportsPage() {
   async function runReport(reportKey: string) {
     if (!activeBusiness || !activeBranch) return
     setLoading(true)
-    setSelectedReport(reportKey)
     setReportData(null)
     setReportPage(0)
 
@@ -442,20 +449,28 @@ export function ReportsPage() {
     window.print()
   }
 
+  if (reportKey && !activeReport) return <Navigate to="/ripoti" replace />
+
   return (
     <div>
+      {activeReport && (
+        <button type="button" className="btn btn-secondary drink-back" onClick={() => navigate('/ripoti')}>
+          <ArrowLeft size={16} /> Rudi Ripoti
+        </button>
+      )}
       <div className="page-header">
         <div>
-          <h1 className="page-title">Ripoti</h1>
-          <p className="page-subtitle">Ripoti ya mwezi huu inajengwa peke yake · {activeBranch?.name}</p>
+          <h1 className="page-title">{activeReport ? activeReport.label : 'Ripoti'}</h1>
+          <p className="page-subtitle">{activeReport ? `${activeBranch?.name} · ripoti hii iko kwenye ukurasa wake` : `Ripoti ya mwezi huu inajengwa peke yake · ${activeBranch?.name}`}</p>
         </div>
-        {reportData && (
+        {activeReport && reportData && (
           <button className="btn btn-secondary" onClick={printReport}>
             <Printer size={16} /> Chapisha
           </button>
         )}
       </div>
 
+      {!activeReport && (
       <div className="kpi-grid" style={{ marginBottom: 20 }}>
         {[
           { label: 'Faida ya mwezi', value: monthProfit, color: '#0A5C45' },
@@ -471,7 +486,9 @@ export function ReportsPage() {
           </div>
         ))}
       </div>
+      )}
 
+      {!activeReport && (
       <div className="dash-grid" style={{ marginBottom: 24 }}>
         <div className="card-panel">
           <div className="card-panel-header"><h2 style={{ fontSize: '0.95rem' }}>Mauzo ya wiki</h2></div>
@@ -498,8 +515,10 @@ export function ReportsPage() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Date Range */}
+      {activeReport && (
       <div className="report-dates">
         <div className="form-group" style={{ marginBottom: 0 }}>
           <label className="form-label" style={{ marginBottom: 4 }}>Kuanzia</label>
@@ -510,17 +529,18 @@ export function ReportsPage() {
           <input className="form-control" type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} />
         </div>
       </div>
+      )}
 
+      {!activeReport && (
       <div className="report-picker">
         {REPORT_TYPES.map(r => {
           const Icon = r.icon
-          const isActive = selectedReport === r.key
           return (
             <button
               key={r.key}
               type="button"
-              className={`report-pick${isActive ? ' is-active' : ''}`}
-              onClick={() => runReport(r.key)}
+              className="report-pick"
+              onClick={() => navigate(`/ripoti/${r.key}`)}
               style={{ ['--report-tone' as string]: r.color }}
             >
               <span className="report-pick-icon">
@@ -531,15 +551,10 @@ export function ReportsPage() {
           )
         })}
       </div>
+      )}
 
+      {activeReport && (
       <div className="report-output">
-          {!selectedReport && (
-            <div className="empty-state" style={{ padding: '48px 16px' }}>
-              <div className="empty-state-icon"><BarChart2 size={32} /></div>
-              <h3>Chagua aina ya ripoti</h3>
-              <p>Bonyeza ripoti hapo juu kuona taarifa</p>
-            </div>
-          )}
 
           {loading && (
             <div className="card">
@@ -629,6 +644,7 @@ export function ReportsPage() {
             </div>
           )}
       </div>
+      )}
     </div>
   )
 }
