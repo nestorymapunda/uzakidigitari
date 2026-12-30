@@ -27,18 +27,20 @@ export function ExpensesPage() {
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(0)
   const [modalOpen, setModalOpen] = useState(false)
+  const [monthProfit, setMonthProfit] = useState(0)
   const [dateFrom, setDateFrom] = useState(() => {
     const d = new Date(); d.setDate(1)
     return d.toISOString().split('T')[0]
   })
   const [dateTo, setDateTo] = useState(new Date().toISOString().split('T')[0])
 
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<ExpenseForm>({
+  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm<ExpenseForm>({
     defaultValues: {
       payment_method: 'CASH',
       expense_date: new Date().toISOString().split('T')[0],
     }
   })
+  const expenseDate = watch('expense_date')
 
   useEffect(() => {
     if (activeBusiness && activeBranch) {
@@ -46,6 +48,10 @@ export function ExpensesPage() {
       loadExpenses()
     }
   }, [activeBusiness?.id, activeBranch?.id, dateFrom, dateTo])
+
+  useEffect(() => {
+    if (activeBranch) void loadMonthProfit(expenseDate || new Date().toISOString().split('T')[0])
+  }, [activeBranch?.id, expenseDate, modalOpen])
 
   async function loadExpenses() {
     setLoading(true)
@@ -60,8 +66,33 @@ export function ExpensesPage() {
     setLoading(false)
   }
 
+  async function loadMonthProfit(day: string) {
+    if (!activeBranch) return
+    const { data, error } = await supabase.rpc('fn_month_profit', {
+      p_branch_id: activeBranch.id,
+      p_month: day.slice(0, 7),
+    })
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    setMonthProfit(Number(data ?? 0))
+  }
+
   async function onSubmit(data: ExpenseForm) {
     try {
+      const month = (data.expense_date || new Date().toISOString().split('T')[0]).slice(0, 7)
+      const { data: profitLeft, error: profitError } = await supabase.rpc('fn_month_profit', {
+        p_branch_id: activeBranch!.id,
+        p_month: month,
+      })
+      if (profitError) throw profitError
+      const remainingProfit = Number(profitLeft ?? 0)
+      setMonthProfit(remainingProfit)
+      if (Number(data.amount) > remainingProfit) {
+        toast.error(`Kiasi kinazidi faida ya mwezi. Faida iliyobaki: ${formatTZS(Math.max(0, remainingProfit))}`)
+        return
+      }
       const { data: walletBalance, error: walletError } = await supabase.rpc('fn_wallet_balance', { p_branch_id: activeBranch!.id })
       if (walletError) throw walletError
       if (Number(data.amount) > Number(walletBalance ?? 0)) {
@@ -79,6 +110,7 @@ export function ExpensesPage() {
       setModalOpen(false)
       reset()
       loadExpenses()
+      void loadMonthProfit(data.expense_date || new Date().toISOString().split('T')[0])
     } catch (err: any) {
       toast.error(err.message ?? 'Hitilafu imetokea')
     }
@@ -95,7 +127,7 @@ export function ExpensesPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Matumizi</h1>
-          <p className="page-subtitle">{formatDate(dateFrom)} — {formatDate(dateTo)} · Jumla: {formatTZS(total)} · Matumizi yanapunguza faida ya mwezi, salio la wallet, na pesa za mauzo</p>
+          <p className="page-subtitle">{formatDate(dateFrom)} — {formatDate(dateTo)} · Jumla: {formatTZS(total)} · Faida ya mwezi iliyobaki: {formatTZS(Math.max(0, monthProfit))} · Matumizi yanapunguza faida ya mwezi, salio la wallet, na pesa za mauzo</p>
         </div>
         <button className="btn btn-primary" onClick={() => setModalOpen(true)}><Plus size={16} /> Rekodi Matumizi</button>
       </div>
@@ -224,6 +256,7 @@ export function ExpensesPage() {
                   <label className="form-label">Tarehe</label>
                   <input className="form-control" type="date" {...register('expense_date')} />
                 </div>
+                <p className="text-sm text-muted">Faida ya mwezi iliyobaki: <strong>{formatTZS(Math.max(0, monthProfit))}</strong>. Matumizi hayawezi kuzidi kiasi hiki.</p>
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setModalOpen(false)}>Ghairi</button>

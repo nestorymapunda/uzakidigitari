@@ -61,6 +61,15 @@ interface ProfitWithdrawalRow {
   created_at: string
 }
 
+interface DrinkLoanRow {
+  id: string
+  amount: number
+  description: string
+  loan_date: string
+  is_paid: boolean
+  paid_on: string | null
+}
+
 interface DamageRow {
   id: string
   category: Category
@@ -116,8 +125,9 @@ const RECORD_PAGES = [
   { path: 'mauzo', title: 'Mauzo ya kila siku', note: 'Mauzo ya taslimu na deni lililolipwa' },
   { path: 'oda', title: 'Oda za vinywaji', note: 'Oda zilizolipwa mwezi huu' },
   { path: 'deni', title: 'Deni la vinywaji', note: 'Deni na malipo' },
-  { path: 'vilivyoharibika', title: 'Vinywaji vilivyoharibika', note: 'Hasara inayopunguzwa kwenye wallet ya soda' },
-  { path: 'faida', title: 'Withdraw faida ya soda', note: 'Toa faida ya mwezi kutoka wallet ya soda' },
+  { path: 'vilivyoharibika', title: 'Vinywaji vilivyoharibika', note: 'Hasara inayopunguzwa kwenye wallet ya vinywaji' },
+  { path: 'faida', title: 'Withdraw faida ya vinywaji', note: 'Toa faida ya mwezi kutoka wallet ya vinywaji' },
+  { path: 'kopa', title: 'Kopa kutoka vinywaji', note: 'Mkopo unaopunguza wallet ya vinywaji' },
 ] as const
 
 function monthNow() {
@@ -161,6 +171,7 @@ export function DrinksPage() {
   const [deniRows, setDeniRows] = useState<DeniRow[]>([])
   const [damages, setDamages] = useState<DamageRow[]>([])
   const [withdrawals, setWithdrawals] = useState<ProfitWithdrawalRow[]>([])
+  const [drinkLoans, setDrinkLoans] = useState<DrinkLoanRow[]>([])
   const [walletRows, setWalletRows] = useState<WalletRow[]>([])
   const [orders, setOrders] = useState<OrderRow[]>([])
   const [sodaBalance, setSodaBalance] = useState(0)
@@ -173,6 +184,7 @@ export function DrinksPage() {
   const [deniPage, setDeniPage] = useState(0)
   const [damagePage, setDamagePage] = useState(0)
   const [withdrawPage, setWithdrawPage] = useState(0)
+  const [loanPage, setLoanPage] = useState(0)
   const [orderPage, setOrderPage] = useState(0)
   const [walletPage, setWalletPage] = useState(0)
   const [dayPage, setDayPage] = useState(0)
@@ -207,6 +219,9 @@ export function DrinksPage() {
   const [withdrawMonth, setWithdrawMonth] = useState(monthNow)
   const [withdrawAmount, setWithdrawAmount] = useState('')
   const [withdrawNote, setWithdrawNote] = useState('')
+  const [loanAmount, setLoanAmount] = useState('')
+  const [loanNote, setLoanNote] = useState('')
+  const [loanDate, setLoanDate] = useState(() => new Date().toISOString().slice(0, 10))
 
   useEffect(() => {
     if (activeBusiness && activeBranch) {
@@ -216,6 +231,7 @@ export function DrinksPage() {
       setDeniPage(0)
       setDamagePage(0)
       setWithdrawPage(0)
+      setLoanPage(0)
       setOrderPage(0)
       setWalletPage(0)
       setDayPage(0)
@@ -226,25 +242,27 @@ export function DrinksPage() {
   async function loadAll() {
     if (!activeBranch) return
     setLoading(true)
-    const [stockRes, saleRes, removalRes, deniRes, damageRes, withdrawRes, walletRes, orderRes, sodaRes, mainRes] = await Promise.all([
+    const [stockRes, saleRes, removalRes, deniRes, damageRes, withdrawRes, loanRes, walletRes, orderRes, sodaRes, mainRes] = await Promise.all([
       supabase.from('drink_stock_entries').select('*').eq('branch_id', activeBranch.id).order('occurred_on', { ascending: false }).limit(500),
       supabase.from('drink_sales').select('*').eq('branch_id', activeBranch.id).order('sold_on', { ascending: false }).limit(500),
       supabase.from('drink_stock_removals').select('*').eq('branch_id', activeBranch.id).order('removed_on', { ascending: false }).limit(500),
       supabase.from('drink_deni').select('*').eq('branch_id', activeBranch.id).order('sold_on', { ascending: false }).limit(500),
       supabase.from('drink_damages').select('*').eq('branch_id', activeBranch.id).order('damaged_on', { ascending: false }).limit(500),
       supabase.from('drink_profit_withdrawals').select('*').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
+      supabase.from('drink_loans').select('id, amount, description, loan_date, is_paid, paid_on').eq('branch_id', activeBranch.id).order('loan_date', { ascending: false }).limit(500),
       supabase.from('drink_wallet_entries').select('*').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
       supabase.from('drink_orders').select('*').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
       supabase.rpc('fn_drink_wallet_balance', { p_branch_id: activeBranch.id }),
       supabase.rpc('fn_wallet_balance', { p_branch_id: activeBranch.id }),
     ])
-    if (stockRes.error || saleRes.error || removalRes.error || deniRes.error || damageRes.error || withdrawRes.error) toast.error('Imeshindwa kupakia vinywaji')
+    if (stockRes.error || saleRes.error || removalRes.error || deniRes.error || damageRes.error || withdrawRes.error || loanRes.error) toast.error('Imeshindwa kupakia vinywaji')
     setStock((stockRes.data ?? []) as StockRow[])
     setSales((saleRes.data ?? []) as SaleRow[])
     setRemovals((removalRes.data ?? []) as RemovalRow[])
     setDeniRows((deniRes.data ?? []) as DeniRow[])
     setDamages((damageRes.data ?? []) as DamageRow[])
     setWithdrawals((withdrawRes.data ?? []) as ProfitWithdrawalRow[])
+    setDrinkLoans((loanRes.data ?? []) as DrinkLoanRow[])
     setWalletRows((walletRes.data ?? []) as WalletRow[])
     setOrders((orderRes.data ?? []) as OrderRow[])
     setSodaBalance(Number(sodaRes.data ?? 0))
@@ -467,7 +485,7 @@ export function DrinksPage() {
       toast.error(error.message)
       return
     }
-    toast.success(walletAction === 'deposit' ? 'Pesa zimewekwa kwenye wallet ya soda' : walletAction === 'borrow' ? 'Mkopo umeingia kwenye wallet ya soda' : 'Mkopo umerudishwa kwenye wallet')
+    toast.success(walletAction === 'deposit' ? 'Pesa zimewekwa kwenye wallet ya vinywaji' : walletAction === 'borrow' ? 'Mkopo umeingia kwenye wallet ya vinywaji' : 'Mkopo umerudishwa kwenye wallet')
     setWalletAmount('')
     setWalletNote('')
     void loadAll()
@@ -521,7 +539,7 @@ export function DrinksPage() {
       toast.error(error.message)
       return
     }
-    toast.success('Vinywaji vilivyoharibika vimehifadhiwa na pesa zimepunguzwa kwenye wallet ya soda')
+    toast.success('Vinywaji vilivyoharibika vimehifadhiwa na pesa zimepunguzwa kwenye wallet ya vinywaji')
     setDamageQty('1')
     void loadAll()
   }
@@ -542,7 +560,7 @@ export function DrinksPage() {
       return
     }
     if (amount > withdrawRoom) {
-      toast.error(`Kiasi kinazidi faida au wallet ya soda. Unaweza kutoa hadi ${formatTZS(withdrawRoom)}.`)
+      toast.error(`Kiasi kinazidi faida au wallet ya vinywaji. Unaweza kutoa hadi ${formatTZS(withdrawRoom)}.`)
       return
     }
     setSaving(true)
@@ -557,10 +575,58 @@ export function DrinksPage() {
       toast.error(error.message)
       return
     }
-    toast.success('Faida ya soda imetolewa. Faida ya mwezi na wallet ya soda zimepungua.')
+    toast.success('Faida ya vinywaji imetolewa. Faida ya mwezi na wallet ya vinywaji zimepungua.')
     setWithdrawAmount('')
     setWithdrawNote('')
     setMonth(withdrawMonth)
+    void loadAll()
+  }
+
+  async function saveDrinkLoan() {
+    if (!activeBranch) return
+    const amount = Number(loanAmount)
+    if (!amount || amount <= 0) {
+      toast.error('Weka kiasi cha kukopa')
+      return
+    }
+    if (!loanNote.trim()) {
+      toast.error('Andika maelezo')
+      return
+    }
+    if (amount > sodaBalance) {
+      toast.error(`Wallet ya vinywaji haitoshi. Salio: ${formatTZS(Math.max(0, sodaBalance))}.`)
+      return
+    }
+    setSaving(true)
+    const { error } = await supabase.rpc('fn_drink_lend', {
+      p_branch_id: activeBranch.id,
+      p_amount: amount,
+      p_description: loanNote.trim(),
+      p_loan_date: loanDate,
+    })
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    toast.success('Mkopo umetolewa. Wallet ya vinywaji imepungua.')
+    setLoanAmount('')
+    setLoanNote('')
+    void loadAll()
+  }
+
+  async function payDrinkLoan(id: string) {
+    setSaving(true)
+    const { error } = await supabase.rpc('fn_drink_pay_loan', {
+      p_loan_id: id,
+      p_paid_on: new Date().toISOString().slice(0, 10),
+    })
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    toast.success('Deni limelipwa. Wallet ya vinywaji imeongezeka.')
     void loadAll()
   }
 
@@ -576,12 +642,12 @@ export function DrinksPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">{recordPage ? recordPage.title : 'Vinywaji'}</h1>
-          <p className="page-subtitle">{activeBranch?.name ?? 'Tawi'}{recordPage ? ` · Mwezi ${month}` : ''} · {recordPage ? recordPage.note : 'stock, mauzo, na wallet ya soda'}</p>
+          <p className="page-subtitle">{activeBranch?.name ?? 'Tawi'}{recordPage ? ` · Mwezi ${month}` : ''} · {recordPage ? recordPage.note : 'stock, mauzo, na wallet ya vinywaji'}</p>
         </div>
         <div className="drink-actions">
           <label className="drink-month no-print">
             Mwezi
-            <input className="form-control" type="month" value={month} onChange={event => { setMonth(event.target.value); setWithdrawMonth(event.target.value); setStockPage(0); setSalePage(0); setRemovalPage(0); setDeniPage(0); setDamagePage(0); setWithdrawPage(0); setOrderPage(0); setDayPage(0); setWalletPage(0) }} />
+            <input className="form-control" type="month" value={month} onChange={event => { setMonth(event.target.value); setWithdrawMonth(event.target.value); setStockPage(0); setSalePage(0); setRemovalPage(0); setDeniPage(0); setDamagePage(0); setWithdrawPage(0); setLoanPage(0); setOrderPage(0); setDayPage(0); setWalletPage(0) }} />
           </label>
           {recordPage && (
             <button type="button" className="btn btn-secondary no-print" onClick={printAll}>
@@ -594,7 +660,7 @@ export function DrinksPage() {
                 <ShoppingBag size={16} /> Mauzo ya siku
               </button>
               <button type="button" className="btn btn-secondary" onClick={() => { setWalletAction('deposit'); setWalletPage(0); setWalletTxOpen(true); setModal('wallet') }}>
-                <Wallet size={16} /> Wallet ya soda
+                <Wallet size={16} /> Wallet ya vinywaji
               </button>
               <button type="button" className="btn btn-primary" onClick={() => { setOrderHint(''); setModal('order') }}>
                 <Plus size={16} /> Oda ya vinywaji
@@ -621,7 +687,7 @@ export function DrinksPage() {
           <div className="kpi-value">{formatTZS(monthSalesTotal)}</div>
         </article>
         <article className="kpi-card">
-          <div className="kpi-label">Wallet ya soda</div>
+          <div className="kpi-label">Wallet ya vinywaji</div>
           <div className="kpi-value">{formatTZS(sodaBalance)}</div>
           <div className="kpi-change">Wallet kuu: {formatTZS(mainBalance)}</div>
         </article>
@@ -962,7 +1028,7 @@ export function DrinksPage() {
             <div className="wallet-panel-head">
               <div>
                 <h2>Vinywaji vilivyoharibika</h2>
-                <p>Jumla ya mwezi: {formatTZS(monthDamageTotal)} · pesa hizi zimepunguzwa kwenye wallet ya soda</p>
+                <p>Jumla ya mwezi: {formatTZS(monthDamageTotal)} · pesa hizi zimepunguzwa kwenye wallet ya vinywaji</p>
               </div>
             </div>
             <div className="wallet-panel-body">
@@ -1003,8 +1069,8 @@ export function DrinksPage() {
           <section className="wallet-panel no-print">
             <div className="wallet-panel-head">
               <div>
-                <h2>Withdraw faida ya soda</h2>
-                <p>Kiasi hakiwezi kuzidi faida ya mwezi uliochagua. Wallet ya soda pia inapungua.</p>
+                <h2>Withdraw faida ya vinywaji</h2>
+                <p>Kiasi hakiwezi kuzidi faida ya mwezi uliochagua. Wallet ya vinywaji pia inapungua.</p>
               </div>
             </div>
             <div className="wallet-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1021,7 +1087,7 @@ export function DrinksPage() {
                 <input className="form-control" value={withdrawNote} onChange={event => setWithdrawNote(event.target.value)} placeholder="Andika maelezo" />
               </div>
               <p className="drink-note">
-                Faida ya mwezi iliyobaki: <strong>{formatTZS(Math.max(0, withdrawProfitLeft))}</strong>. Wallet ya soda: <strong>{formatTZS(sodaBalance)}</strong>. Unaweza kutoa hadi <strong>{formatTZS(withdrawRoom)}</strong>.
+                Faida ya mwezi iliyobaki: <strong>{formatTZS(Math.max(0, withdrawProfitLeft))}</strong>. Wallet ya vinywaji: <strong>{formatTZS(sodaBalance)}</strong>. Unaweza kutoa hadi <strong>{formatTZS(withdrawRoom)}</strong>.
               </p>
               <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveWithdraw()}>
                 {saving ? 'Inahifadhi...' : 'Toa faida'}
@@ -1067,12 +1133,87 @@ export function DrinksPage() {
         </>
       )}
 
+      {recordPage?.path === 'kopa' && (
+        <>
+          <section className="wallet-panel no-print">
+            <div className="wallet-panel-head">
+              <div>
+                <h2>Kopa kutoka vinywaji</h2>
+                <p>Kiasi hakiwezi kuzidi salio la wallet ya vinywaji. Mkopo ukishalipwa, pesa zinarudi.</p>
+              </div>
+            </div>
+            <div className="wallet-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="form-group">
+                <label className="form-label">Kiasi</label>
+                <input className="form-control" type="number" min="1" value={loanAmount} onChange={event => setLoanAmount(event.target.value)} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Maelezo</label>
+                <input className="form-control" value={loanNote} onChange={event => setLoanNote(event.target.value)} placeholder="Andika maelezo" />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Tarehe</label>
+                <input className="form-control" type="date" value={loanDate} onChange={event => setLoanDate(event.target.value)} />
+              </div>
+              <p className="drink-note">
+                Wallet ya vinywaji: <strong>{formatTZS(Math.max(0, sodaBalance))}</strong>. Unaweza kukopa hadi <strong>{formatTZS(Math.max(0, sodaBalance))}</strong>.
+              </p>
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveDrinkLoan()}>
+                {saving ? 'Inahifadhi...' : 'Kopa'}
+              </button>
+            </div>
+          </section>
+
+          <section className="wallet-panel">
+            <div className="wallet-panel-head">
+              <div>
+                <h2>Mikopo ya vinywaji</h2>
+                <p>Deni lisilolipwa: {formatTZS(drinkLoans.filter(row => !row.is_paid).reduce((sum, row) => sum + Number(row.amount), 0))}</p>
+              </div>
+            </div>
+            <div className="wallet-panel-body">
+              <div className="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tarehe</th>
+                      <th>Maelezo</th>
+                      <th>Kiasi</th>
+                      <th>Hali</th>
+                      <th className="no-print">Lipa deni</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {drinkLoans.length === 0 ? (
+                      <tr><td colSpan={5}><div className="empty-state wallet-empty"><h3>Hakuna mkopo bado</h3></div></td></tr>
+                    ) : visibleRows(drinkLoans, loanPage, printing).map(row => (
+                      <tr key={row.id}>
+                        <td>{formatDate(row.loan_date)}</td>
+                        <td>{row.description}</td>
+                        <td style={{ fontWeight: 700 }}>{formatTZS(Number(row.amount))}</td>
+                        <td>{row.is_paid ? `Limelipwa ${row.paid_on ? formatDate(row.paid_on) : ''}` : 'Halijalipwa'}</td>
+                        <td className="no-print">
+                          {row.is_paid ? '—' : (
+                            <button type="button" className="btn btn-secondary btn-sm" disabled={saving} onClick={() => void payDrinkLoan(row.id)}>Lipa deni</button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!printing && <ListPager page={loanPage} total={drinkLoans.length} onPage={setLoanPage} />}
+            </div>
+          </section>
+        </>
+      )}
+
       {modal && (
         <div className="modal-overlay no-print">
           <div className="modal" style={{ maxWidth: 520, maxHeight: '92vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <h2 style={{ fontSize: '1.05rem' }}>
-                {modal === 'stock' ? `Stock · ${selectedCategory.label}` : modal === 'sale' ? 'Mauzo ya kila siku' : modal === 'wallet' ? 'Wallet ya soda' : 'Oda ya vinywaji'}
+                {modal === 'stock' ? `Stock · ${selectedCategory.label}` : modal === 'sale' ? 'Mauzo ya kila siku' : modal === 'wallet' ? 'Wallet ya vinywaji' : 'Oda ya vinywaji'}
               </h2>
               <button className="btn btn-ghost btn-icon" onClick={() => setModal(null)}><X size={20} /></button>
             </div>
@@ -1167,7 +1308,7 @@ export function DrinksPage() {
 
               {modal === 'wallet' && (
                 <>
-                  <p className="drink-note">Salio la wallet ya soda: <strong>{formatTZS(sodaBalance)}</strong>. Wallet kuu: <strong>{formatTZS(mainBalance)}</strong>.</p>
+                  <p className="drink-note">Salio la wallet ya vinywaji: <strong>{formatTZS(sodaBalance)}</strong>. Wallet kuu: <strong>{formatTZS(mainBalance)}</strong>.</p>
                   <div className="drink-wallet-tabs">
                     {(['deposit', 'borrow', 'repay'] as const).map(action => (
                       <button key={action} type="button" className={`btn ${walletAction === action ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setWalletAction(action)}>
@@ -1190,7 +1331,7 @@ export function DrinksPage() {
                       <strong>Miamala</strong>
                       <p>{monthWallet.length} muamala mwezi huu · mistari 3</p>
                     </div>
-                    <PanelToggle open={walletTxOpen} label="miamala ya wallet ya soda" onClick={() => setWalletTxOpen(open => !open)} />
+                    <PanelToggle open={walletTxOpen} label="miamala ya wallet ya vinywaji" onClick={() => setWalletTxOpen(open => !open)} />
                   </div>
                   {walletTxOpen && (
                     <>
@@ -1238,7 +1379,7 @@ export function DrinksPage() {
                     <input className="form-control" type="number" min="1" value={orderCount} onChange={event => setOrderCount(event.target.value)} />
                   </div>
                   <p className="drink-note">
-                    Vipande {orderPieces || 0} · gharama {formatTZS(orderTotal || 0)}. Wallet ya soda ina {formatTZS(sodaBalance)}.
+                    Vipande {orderPieces || 0} · gharama {formatTZS(orderTotal || 0)}. Wallet ya vinywaji ina {formatTZS(sodaBalance)}.
                   </p>
                   {orderHint && <p className="drink-warn">{orderHint} Unaweza kuweka pesa au kukopa kutoka wallet.</p>}
                 </>

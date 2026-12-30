@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
-import { formatDateTime, formatTZS } from '../../lib/utils'
+import { formatDate, formatDateTime, formatTZS } from '../../lib/utils'
 import { ArrowLeft, ArrowRightLeft, PiggyBank, Plus, Printer, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { ListPager, visibleRows } from '../../components/ListPager'
@@ -50,6 +50,15 @@ interface OrderLine {
   unit_price: string
 }
 
+interface WalletLoan {
+  id: string
+  amount: number
+  description: string
+  loan_date: string
+  is_paid: boolean
+  paid_on: string | null
+}
+
 const WALLET_LABEL: Record<WalletKind, string> = {
   DEPOSIT: 'Deposit into wallet',
   ORDER: 'Oda',
@@ -74,6 +83,7 @@ const WALLET_PAGES = [
   { path: 'akiba', title: 'Pesa zilizohifadhiwa', note: 'Save money, hamisho, na kutoa pesa' },
   { path: 'miamala', title: 'Miamala ya wallet', note: 'Deposit, mauzo, oda, na mikopo' },
   { path: 'oda', title: 'Oda', note: 'Oda zilizolipwa kutoka wallet' },
+  { path: 'kopa', title: 'Kopa kutoka wallet', note: 'Mkopo unaopunguza salio na pesa za mauzo' },
 ] as const
 
 export function WalletPage() {
@@ -89,6 +99,11 @@ export function WalletPage() {
   const [walletEntries, setWalletEntries] = useState<WalletEntry[]>([])
   const [savingsEntries, setSavingsEntries] = useState<SavingsEntry[]>([])
   const [orders, setOrders] = useState<WalletOrder[]>([])
+  const [loans, setLoans] = useState<WalletLoan[]>([])
+  const [loanPage, setLoanPage] = useState(0)
+  const [loanAmount, setLoanAmount] = useState('')
+  const [loanNote, setLoanNote] = useState('')
+  const [loanDate, setLoanDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [modal, setModal] = useState<Modal>(null)
   const [amount, setAmount] = useState('')
   const [description, setDescription] = useState('')
@@ -107,6 +122,7 @@ export function WalletPage() {
       setSavingsPage(0)
       setWalletPage(0)
       setOrderPage(0)
+      setLoanPage(0)
       void load()
     }
   }, [activeBusiness?.id, activeBranch?.id])
@@ -114,15 +130,16 @@ export function WalletPage() {
   async function load() {
     if (!activeBranch) return
     setLoading(true)
-    const [cash, wallet, savings, entries, saved, orderRows] = await Promise.all([
+    const [cash, wallet, savings, entries, saved, orderRows, loanRows] = await Promise.all([
       supabase.rpc('fn_branch_cash_sales', { p_branch_id: activeBranch.id }),
       supabase.rpc('fn_wallet_balance', { p_branch_id: activeBranch.id }),
       supabase.rpc('fn_savings_balance', { p_branch_id: activeBranch.id }),
       supabase.from('wallet_entries').select('id, kind, amount, description, created_at').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
       supabase.from('savings_entries').select('id, kind, amount, description, created_at').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
       supabase.from('wallet_orders').select('id, order_number, total, created_at, items:wallet_order_items(id, product_name, quantity, unit_price, line_total)').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
+      supabase.from('wallet_loans').select('id, amount, description, loan_date, is_paid, paid_on').eq('branch_id', activeBranch.id).order('loan_date', { ascending: false }).limit(500),
     ])
-    if (cash.error || wallet.error || savings.error) {
+    if (cash.error || wallet.error || savings.error || loanRows.error) {
       toast.error('Imeshindwa kupakia pochi')
     }
     setCashSales(Number(cash.data ?? 0))
@@ -131,6 +148,7 @@ export function WalletPage() {
     setWalletEntries((entries.data ?? []) as WalletEntry[])
     setSavingsEntries((saved.data ?? []) as SavingsEntry[])
     setOrders((orderRows.data ?? []) as WalletOrder[])
+    setLoans((loanRows.data ?? []) as WalletLoan[])
     const { data: stock } = await supabase
       .from('inventory')
       .select('products(id, name, sale_price, is_active)')
@@ -241,6 +259,57 @@ export function WalletPage() {
     printAll()
   }
 
+  const loanRoom = Math.max(0, Math.min(walletBalance, cashSales))
+  const unpaidLoans = loans.filter(row => !row.is_paid).reduce((sum, row) => sum + Number(row.amount), 0)
+
+  async function saveLoan() {
+    if (!activeBranch) return
+    const amount = Number(loanAmount)
+    if (!amount || amount <= 0) {
+      toast.error('Weka kiasi cha kukopa')
+      return
+    }
+    if (!loanNote.trim()) {
+      toast.error('Andika maelezo')
+      return
+    }
+    if (amount > loanRoom) {
+      toast.error(`Kiasi kinazidi salio linalopatikana. Unaweza kukopa hadi ${formatTZS(loanRoom)}.`)
+      return
+    }
+    setSaving(true)
+    const { error } = await supabase.rpc('fn_wallet_borrow', {
+      p_branch_id: activeBranch.id,
+      p_amount: amount,
+      p_description: loanNote.trim(),
+      p_loan_date: loanDate,
+    })
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    toast.success('Mkopo umetolewa. Salio la wallet na pesa za mauzo zimepungua.')
+    setLoanAmount('')
+    setLoanNote('')
+    void load()
+  }
+
+  async function payLoan(id: string) {
+    setSaving(true)
+    const { error } = await supabase.rpc('fn_wallet_pay_loan', {
+      p_loan_id: id,
+      p_paid_on: new Date().toISOString().slice(0, 10),
+    })
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    toast.success('Deni limelipwa. Salio la wallet na pesa za mauzo zimeongezeka.')
+    void load()
+  }
+
   const modalTitle = modal === 'deposit' ? 'Deposit into wallet'
     : modal === 'save' ? 'Save money'
       : modal === 'transfer' ? 'Hamishia kwenye wallet'
@@ -282,13 +351,13 @@ export function WalletPage() {
             <div className="kpi-icon" style={{ background: '#0A5C45' }}><Wallet size={20} /></div>
             <div className="kpi-label">Salio la wallet</div>
             <div className="kpi-value">{loading ? '—' : formatTZS(Math.max(0, walletBalance))}</div>
-            <div className="kpi-change text-muted">Mauzo, deposit, oda, na matumizi</div>
+            <div className="kpi-change text-muted">Mauzo, deposit, oda, matumizi, na mikopo</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#0F766E' }}><ShoppingBag size={20} /></div>
             <div className="kpi-label">Pesa za mauzo</div>
             <div className="kpi-value">{loading ? '—' : formatTZS(Math.max(0, cashSales))}</div>
-            <div className="kpi-change text-muted">Mauzo yaliyolipwa, pungufu matumizi</div>
+            <div className="kpi-change text-muted">Mauzo yaliyolipwa, pungufu matumizi na mikopo</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#1D4E89' }}><PiggyBank size={20} /></div>
@@ -415,6 +484,81 @@ export function WalletPage() {
                 {!printing && <ListPager page={orderPage} total={orders.length} onPage={setOrderPage} />}
               </div>
           </section>
+        )}
+
+        {walletPageInfo?.path === 'kopa' && (
+          <>
+            <section className="wallet-panel no-print">
+              <div className="wallet-panel-head">
+                <div>
+                  <h2>Kopa kutoka wallet</h2>
+                  <p>Kiasi hakiwezi kuzidi salio la wallet na pesa za mauzo. Mkopo ukishalipwa, pesa zinarudi.</p>
+                </div>
+              </div>
+              <div className="wallet-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="form-group">
+                  <label className="form-label">Kiasi</label>
+                  <input className="form-control" type="number" min="1" value={loanAmount} onChange={event => setLoanAmount(event.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Maelezo</label>
+                  <input className="form-control" value={loanNote} onChange={event => setLoanNote(event.target.value)} placeholder="Andika maelezo" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Tarehe</label>
+                  <input className="form-control" type="date" value={loanDate} onChange={event => setLoanDate(event.target.value)} />
+                </div>
+                <p className="text-sm text-muted">
+                  Salio la wallet: <strong>{formatTZS(Math.max(0, walletBalance))}</strong>. Pesa za mauzo: <strong>{formatTZS(Math.max(0, cashSales))}</strong>. Unaweza kukopa hadi <strong>{formatTZS(loanRoom)}</strong>.
+                </p>
+                <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveLoan()}>
+                  {saving ? 'Inahifadhi...' : 'Kopa'}
+                </button>
+              </div>
+            </section>
+
+            <section className="wallet-panel">
+              <div className="wallet-panel-head">
+                <div>
+                  <h2>Mikopo ya wallet</h2>
+                  <p>Deni lisilolipwa: {formatTZS(unpaidLoans)}</p>
+                </div>
+              </div>
+              <div className="wallet-panel-body">
+                <div className="table-wrapper">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Tarehe</th>
+                        <th>Maelezo</th>
+                        <th>Kiasi</th>
+                        <th>Hali</th>
+                        <th className="no-print">Lipa deni</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {loans.length === 0 ? (
+                        <tr><td colSpan={5}><div className="empty-state wallet-empty"><h3>Hakuna mkopo bado</h3></div></td></tr>
+                      ) : visibleRows(loans, loanPage, printing).map(row => (
+                        <tr key={row.id}>
+                          <td>{formatDate(row.loan_date)}</td>
+                          <td>{row.description}</td>
+                          <td style={{ fontWeight: 700 }}>{formatTZS(Number(row.amount))}</td>
+                          <td>{row.is_paid ? `Limelipwa ${row.paid_on ? formatDate(row.paid_on) : ''}` : 'Halijalipwa'}</td>
+                          <td className="no-print">
+                            {row.is_paid ? '—' : (
+                              <button type="button" className="btn btn-secondary btn-sm" disabled={saving} onClick={() => void payLoan(row.id)}>Lipa deni</button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {!printing && <ListPager page={loanPage} total={loans.length} onPage={setLoanPage} />}
+              </div>
+            </section>
+          </>
         )}
       </div>
 

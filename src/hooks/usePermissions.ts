@@ -44,7 +44,7 @@ export const ALL_PERMISSIONS = [
   { key: 'drinks.stock',       label: 'Ongeza au ondoa stock ya vinywaji', group: 'Vinywaji' },
   { key: 'drinks.sales',       label: 'Rekodi mauzo ya vinywaji', group: 'Vinywaji' },
   { key: 'drinks.deni',        label: 'Rekodi na lipa deni la vinywaji', group: 'Vinywaji' },
-  { key: 'drinks.wallet',      label: 'Simamia wallet ya soda',  group: 'Vinywaji' },
+  { key: 'drinks.wallet',      label: 'Simamia wallet ya vinywaji',  group: 'Vinywaji' },
   { key: 'drinks.order',       label: 'Fanya oda ya vinywaji',   group: 'Vinywaji' },
   { key: 'drinks.damage',      label: 'Rekodi vinywaji vilivyoharibika', group: 'Vinywaji' },
 

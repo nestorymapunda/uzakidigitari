@@ -2476,6 +2476,7 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 .wallet-tone-akiba { background: #1D4E89; border-color: #163A66; }
 .wallet-tone-miamala { background: #0A5C45; border-color: #063D2E; }
 .wallet-tone-oda { background: #6D28D9; border-color: #5B21B6; }
+.wallet-tone-kopa { background: #B45309; border-color: #92400E; }
 
 .wallet-page-actions {
   display: flex;
@@ -2577,6 +2578,7 @@ tbody tr:hover { background: var(--color-brand-xlight); }
 .drink-tone-deni { background: #BE185D; border-color: #9D174D; }
 .drink-tone-vilivyoharibika { background: #B91C1C; border-color: #991B1B; }
 .drink-tone-faida { background: #0F766E; border-color: #115E59; }
+.drink-tone-kopa { background: #B45309; border-color: #92400E; }
 .drink-back { margin-bottom: 12px; }
 .drink-note, .drink-warn {
   margin: 0;
