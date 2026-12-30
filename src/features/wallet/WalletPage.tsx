@@ -5,7 +5,8 @@ import { supabase } from '../../lib/supabase'
 import { formatDateTime, formatTZS } from '../../lib/utils'
 import { ArrowLeft, ArrowRightLeft, PiggyBank, Plus, Printer, ShoppingBag, Trash2, Wallet, X } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { ListPager, pageRows } from '../../components/ListPager'
+import { ListPager, visibleRows } from '../../components/ListPager'
+import { usePrintAll } from '../../hooks/usePrintAll'
 
 type WalletKind = 'DEPOSIT' | 'ORDER' | 'FROM_SAVINGS' | 'DEBT_PAYMENT' | 'SODA_LOAN' | 'SODA_REPAY' | 'SODA_ORDER'
 type SavingsKind = 'SAVE' | 'TO_WALLET' | 'WITHDRAW'
@@ -80,6 +81,7 @@ export function WalletPage() {
   const navigate = useNavigate()
   const { section } = useParams()
   const walletPageInfo = WALLET_PAGES.find(item => item.path === section)
+  const { printing, printAll } = usePrintAll()
   const [loading, setLoading] = useState(true)
   const [cashSales, setCashSales] = useState(0)
   const [walletBalance, setWalletBalance] = useState(0)
@@ -234,6 +236,11 @@ export function WalletPage() {
     window.setTimeout(() => window.print(), 50)
   }
 
+  function printList() {
+    setPrintOrder(null)
+    printAll()
+  }
+
   const modalTitle = modal === 'deposit' ? 'Deposit into wallet'
     : modal === 'save' ? 'Save money'
       : modal === 'transfer' ? 'Hamishia kwenye wallet'
@@ -243,29 +250,34 @@ export function WalletPage() {
   if (section && !walletPageInfo) return <Navigate to="/wallet" replace />
 
   return (
-    <div className="wallet-page">
-      <div className="no-print">
+    <div className={`wallet-page${printOrder ? ' wallet-order-print' : ''}`}>
+      <div className="wallet-screen">
         {walletPageInfo && (
-          <button type="button" className="btn btn-secondary drink-back" onClick={() => navigate('/wallet')}>
+          <button type="button" className="btn btn-secondary drink-back no-print" onClick={() => navigate('/wallet')}>
             <ArrowLeft size={16} /> Rudi Wallet
           </button>
         )}
         <div className="page-header">
           <div>
             <h1 className="page-title">{walletPageInfo ? walletPageInfo.title : 'Wallet'}</h1>
-            {walletPageInfo && <p className="page-subtitle">{walletPageInfo.note}</p>}
+            {walletPageInfo && <p className="page-subtitle">{activeBranch?.name ?? 'Tawi'} · {walletPageInfo.note}</p>}
           </div>
           {!walletPageInfo && (
-          <div className="wallet-page-actions">
+          <div className="wallet-page-actions no-print">
             <button className="btn btn-primary" type="button" onClick={() => open('deposit')}><Plus size={16} /> Deposit into wallet</button>
             <button className="btn btn-secondary" type="button" onClick={() => open('order')}><ShoppingBag size={16} /> Make order</button>
             <button className="btn btn-secondary" type="button" onClick={() => open('save')}><PiggyBank size={16} /> Save money</button>
           </div>
           )}
+          {walletPageInfo && (
+            <button className="btn btn-secondary no-print" type="button" onClick={printList}>
+              <Printer size={16} /> Chapisha
+            </button>
+          )}
         </div>
 
         {!walletPageInfo && (
-        <div className="kpi-grid wallet-kpis">
+        <div className="kpi-grid wallet-kpis no-print">
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#0A5C45' }}><Wallet size={20} /></div>
             <div className="kpi-label">Salio la wallet</div>
@@ -288,7 +300,7 @@ export function WalletPage() {
         )}
 
         {!walletPageInfo && (
-          <div className="wallet-records">
+          <div className="wallet-records no-print">
             {WALLET_PAGES.map(item => (
               <button key={item.path} type="button" className={`wallet-record-btn wallet-tone-${item.path}`} onClick={() => navigate(`/wallet/${item.path}`)}>
                 <span>{item.title}</span>
@@ -308,12 +320,12 @@ export function WalletPage() {
           </div>
             <div className="wallet-panel-body">
               <div className="wallet-panel-tools">
-                <label className="text-sm text-muted">Matumizi ya mwezi
+                <label className="text-sm text-muted no-print">Matumizi ya mwezi
                   <input className="form-control" type="month" value={month} onChange={event => setMonth(event.target.value)} />
                 </label>
-                <span className="badge badge-warning">Matumizi: {formatTZS(monthUses)}</span>
-                <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('transfer')}><ArrowRightLeft size={14} /> Hamishia kwenye wallet</button>
-                <button className="btn btn-secondary btn-sm" type="button" onClick={() => open('withdraw')}>Toa pesa</button>
+                <span className="badge badge-warning">Matumizi ya {month}: {formatTZS(monthUses)}</span>
+                <button className="btn btn-secondary btn-sm no-print" type="button" onClick={() => open('transfer')}><ArrowRightLeft size={14} /> Hamishia kwenye wallet</button>
+                <button className="btn btn-secondary btn-sm no-print" type="button" onClick={() => open('withdraw')}>Toa pesa</button>
               </div>
               <div className="table-wrapper">
                 <table>
@@ -321,7 +333,7 @@ export function WalletPage() {
                   <tbody>
                     {savingsEntries.length === 0 ? (
                       <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna pesa zilizohifadhiwa</h3></div></td></tr>
-                    ) : pageRows(savingsEntries, savingsPage).map(row => (
+                    ) : visibleRows(savingsEntries, savingsPage, printing).map(row => (
                       <tr key={row.id}>
                         <td>{formatDateTime(row.created_at)}</td>
                         <td>{SAVINGS_LABEL[row.kind]}</td>
@@ -334,7 +346,7 @@ export function WalletPage() {
                   </tbody>
                 </table>
               </div>
-              <ListPager page={savingsPage} total={savingsEntries.length} onPage={setSavingsPage} />
+              {!printing && <ListPager page={savingsPage} total={savingsEntries.length} onPage={setSavingsPage} />}
             </div>
         </section>
         )}
@@ -354,7 +366,7 @@ export function WalletPage() {
                     <tbody>
                       {walletEntries.length === 0 ? (
                         <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna muamala wa wallet bado</h3></div></td></tr>
-                      ) : pageRows(walletEntries, walletPage).map(row => (
+                      ) : visibleRows(walletEntries, walletPage, printing).map(row => (
                         <tr key={row.id}>
                           <td>{formatDateTime(row.created_at)}</td>
                           <td>{WALLET_LABEL[row.kind]}</td>
@@ -367,7 +379,7 @@ export function WalletPage() {
                     </tbody>
                   </table>
                 </div>
-                <ListPager page={walletPage} total={walletEntries.length} onPage={setWalletPage} />
+                {!printing && <ListPager page={walletPage} total={walletEntries.length} onPage={setWalletPage} />}
               </div>
           </section>
         )}
@@ -383,24 +395,24 @@ export function WalletPage() {
               <div className="wallet-panel-body">
                 <div className="table-wrapper">
                   <table>
-                    <thead><tr><th>Oda</th><th>Jumla</th><th></th></tr></thead>
+                    <thead><tr><th>Oda</th><th>Jumla</th><th className="no-print"></th></tr></thead>
                     <tbody>
                       {orders.length === 0 ? (
                         <tr><td colSpan={3}><div className="empty-state wallet-empty"><h3>Hakuna oda bado</h3></div></td></tr>
-                      ) : pageRows(orders, orderPage).map(order => (
+                      ) : visibleRows(orders, orderPage, printing).map(order => (
                         <tr key={order.id}>
                           <td>
                             <div style={{ fontWeight: 700 }}>{order.order_number}</div>
                             <div className="text-sm text-muted">{formatDateTime(order.created_at)}</div>
                           </td>
                           <td style={{ fontWeight: 700 }}>{formatTZS(order.total)}</td>
-                          <td><button className="btn btn-ghost btn-sm" type="button" onClick={() => print(order)}><Printer size={14} /> Chapisha</button></td>
+                          <td className="no-print"><button className="btn btn-ghost btn-sm" type="button" onClick={() => print(order)}><Printer size={14} /> Chapisha</button></td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-                <ListPager page={orderPage} total={orders.length} onPage={setOrderPage} />
+                {!printing && <ListPager page={orderPage} total={orders.length} onPage={setOrderPage} />}
               </div>
           </section>
         )}

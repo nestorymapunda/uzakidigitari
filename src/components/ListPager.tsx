@@ -5,6 +5,10 @@ export function pageRows<T>(rows: T[], page: number, size = LIST_PAGE_SIZE) {
   return rows.slice(start, start + size)
 }
 
+export function visibleRows<T>(rows: T[], page: number, printing: boolean, size = LIST_PAGE_SIZE) {
+  return printing ? rows : pageRows(rows, page, size)
+}
+
 export function ListPager({ page, total, onPage, size = LIST_PAGE_SIZE }: { page: number; total: number; onPage: (page: number) => void; size?: number }) {
   const pageCount = Math.max(1, Math.ceil(total / size))
   if (total === 0) return null

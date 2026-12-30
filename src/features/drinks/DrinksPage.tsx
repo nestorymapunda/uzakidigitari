@@ -3,8 +3,9 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { formatDate, formatTZS } from '../../lib/utils'
-import { ListPager, pageRows } from '../../components/ListPager'
-import { ArrowLeft, ChevronDown, ChevronUp, CupSoda, Plus, ShoppingBag, Wallet, X } from 'lucide-react'
+import { ListPager, pageRows, visibleRows } from '../../components/ListPager'
+import { usePrintAll } from '../../hooks/usePrintAll'
+import { ArrowLeft, ChevronDown, ChevronUp, CupSoda, Plus, Printer, ShoppingBag, Wallet, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 type Category = 'SODA' | 'WATER_LARGE' | 'WATER_SMALL' | 'TAKEAWAY_SMALL' | 'TAKEAWAY_LARGE' | 'OTHER'
@@ -151,6 +152,7 @@ export function DrinksPage() {
   const navigate = useNavigate()
   const { section } = useParams()
   const recordPage = RECORD_PAGES.find(item => item.path === section)
+  const { printing, printAll } = usePrintAll()
   const [month, setMonth] = useState(monthNow)
   const [loading, setLoading] = useState(true)
   const [stock, setStock] = useState<StockRow[]>([])
@@ -567,20 +569,25 @@ export function DrinksPage() {
   return (
     <div className="drink-page">
       {recordPage && (
-        <button type="button" className="btn btn-secondary drink-back" onClick={() => navigate('/vinywaji')}>
+        <button type="button" className="btn btn-secondary drink-back no-print" onClick={() => navigate('/vinywaji')}>
           <ArrowLeft size={16} /> Rudi Vinywaji
         </button>
       )}
       <div className="page-header">
         <div>
           <h1 className="page-title">{recordPage ? recordPage.title : 'Vinywaji'}</h1>
-          <p className="page-subtitle">{activeBranch?.name ?? 'Tawi'} · {recordPage ? recordPage.note : 'stock, mauzo, na wallet ya soda'}</p>
+          <p className="page-subtitle">{activeBranch?.name ?? 'Tawi'}{recordPage ? ` · Mwezi ${month}` : ''} · {recordPage ? recordPage.note : 'stock, mauzo, na wallet ya soda'}</p>
         </div>
         <div className="drink-actions">
-          <label className="drink-month">
+          <label className="drink-month no-print">
             Mwezi
             <input className="form-control" type="month" value={month} onChange={event => { setMonth(event.target.value); setWithdrawMonth(event.target.value); setStockPage(0); setSalePage(0); setRemovalPage(0); setDeniPage(0); setDamagePage(0); setWithdrawPage(0); setOrderPage(0); setDayPage(0); setWalletPage(0) }} />
           </label>
+          {recordPage && (
+            <button type="button" className="btn btn-secondary no-print" onClick={printAll}>
+              <Printer size={16} /> Chapisha
+            </button>
+          )}
           {!recordPage && (
             <>
               <button type="button" className="btn btn-secondary" onClick={() => { setSaleKind('cash'); setSaleAmount(''); setDeniName(''); setSoldOn(new Date().toISOString().slice(0, 10)); setModal('sale') }}>
@@ -680,7 +687,7 @@ export function DrinksPage() {
                   <tr><td colSpan={7}>Inapakia...</td></tr>
                 ) : dayRows.length === 0 ? (
                   <tr><td colSpan={7}><div className="empty-state wallet-empty"><CupSoda size={24} /><h3>Hakuna stock ya mwezi huu</h3></div></td></tr>
-                ) : pageRows(dayRows, dayPage).map(([day, counts]) => (
+                ) : visibleRows(dayRows, dayPage, printing).map(([day, counts]) => (
                   <tr key={day}>
                     <td>{formatDate(day)}</td>
                     <td>{counts.SODA || '—'}</td>
@@ -694,7 +701,7 @@ export function DrinksPage() {
               </tbody>
             </table>
           </div>
-          <ListPager page={dayPage} total={dayRows.length} onPage={setDayPage} />
+          {!printing && <ListPager page={dayPage} total={dayRows.length} onPage={setDayPage} />}
         </div>
       </section>
       )}
@@ -724,7 +731,7 @@ export function DrinksPage() {
               <tbody>
                 {monthStock.length === 0 ? (
                   <tr><td colSpan={7}><div className="empty-state wallet-empty"><h3>Hakuna rekodi</h3></div></td></tr>
-                ) : pageRows(monthStock, stockPage).map(row => (
+                ) : visibleRows(monthStock, stockPage, printing).map(row => (
                   <tr key={row.id}>
                     <td>{formatDate(row.occurred_on)}</td>
                     <td>{CATEGORIES.find(item => item.key === row.category)?.label}</td>
@@ -747,7 +754,7 @@ export function DrinksPage() {
               )}
             </table>
           </div>
-          <ListPager page={stockPage} total={monthStock.length} onPage={setStockPage} />
+          {!printing && <ListPager page={stockPage} total={monthStock.length} onPage={setStockPage} />}
         </div>
       </section>
       )}
@@ -778,7 +785,7 @@ export function DrinksPage() {
               <tbody>
                 {monthRemovals.length === 0 ? (
                   <tr><td colSpan={8}><div className="empty-state wallet-empty"><h3>Hakuna stock iliyoondolewa mwezi huu</h3></div></td></tr>
-                ) : pageRows(monthRemovals, removalPage).map(row => {
+                ) : visibleRows(monthRemovals, removalPage, printing).map(row => {
                   const value = removalValue(row)
                   return (
                   <tr key={row.id}>
@@ -806,7 +813,7 @@ export function DrinksPage() {
               )}
             </table>
           </div>
-          <ListPager page={removalPage} total={monthRemovals.length} onPage={setRemovalPage} />
+          {!printing && <ListPager page={removalPage} total={monthRemovals.length} onPage={setRemovalPage} />}
         </div>
       </section>
       )}
@@ -826,7 +833,7 @@ export function DrinksPage() {
                 <tbody>
                   {monthSales.length === 0 ? (
                     <tr><td colSpan={3}><div className="empty-state wallet-empty"><h3>Hakuna mauzo mwezi huu</h3></div></td></tr>
-                  ) : pageRows(monthSales, salePage).map(row => (
+                  ) : visibleRows(monthSales, salePage, printing).map(row => (
                     <tr key={row.id}>
                       <td>{formatDate(row.sold_on)}</td>
                       <td>{row.product_name.startsWith('Deni la ') ? row.product_name : 'Taslimu'}</td>
@@ -836,7 +843,7 @@ export function DrinksPage() {
                 </tbody>
               </table>
             </div>
-            <ListPager page={salePage} total={monthSales.length} onPage={setSalePage} />
+            {!printing && <ListPager page={salePage} total={monthSales.length} onPage={setSalePage} />}
           </div>
         </section>
       )}
@@ -856,7 +863,7 @@ export function DrinksPage() {
                 <tbody>
                   {monthOrders.length === 0 ? (
                     <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna oda mwezi huu</h3></div></td></tr>
-                  ) : pageRows(monthOrders, orderPage).map(row => (
+                  ) : visibleRows(monthOrders, orderPage, printing).map(row => (
                     <tr key={row.id}>
                       <td>{formatDate(row.created_at)}</td>
                       <td>{row.order_number}</td>
@@ -867,7 +874,7 @@ export function DrinksPage() {
                 </tbody>
               </table>
             </div>
-            <ListPager page={orderPage} total={monthOrders.length} onPage={setOrderPage} />
+            {!printing && <ListPager page={orderPage} total={monthOrders.length} onPage={setOrderPage} />}
           </div>
         </section>
       )}
@@ -883,17 +890,17 @@ export function DrinksPage() {
         <div className="wallet-panel-body">
           <div className="table-wrapper">
             <table>
-              <thead><tr><th>Tarehe</th><th>Mteja</th><th>Kiasi</th><th>Hali</th><th>Lipa</th></tr></thead>
+              <thead><tr><th>Tarehe</th><th>Mteja</th><th>Kiasi</th><th>Hali</th><th className="no-print">Lipa</th></tr></thead>
               <tbody>
                 {monthDeni.length === 0 ? (
                   <tr><td colSpan={5}><div className="empty-state wallet-empty"><h3>Hakuna deni mwezi huu</h3></div></td></tr>
-                ) : pageRows(monthDeni, deniPage).map(row => (
+                ) : visibleRows(monthDeni, deniPage, printing).map(row => (
                   <tr key={row.id}>
                     <td>{formatDate(row.sold_on)}</td>
                     <td>{row.customer_name}</td>
                     <td>{formatTZS(Number(row.amount))}</td>
                     <td>{row.is_paid ? `Limelipwa ${row.paid_on ? formatDate(row.paid_on) : ''}` : 'Halijalipwa'}</td>
-                    <td>
+                    <td className="no-print">
                       {row.is_paid ? '—' : (
                         <button type="button" className="btn btn-secondary btn-sm" disabled={saving} onClick={() => void payDeni(row.id)}>Lipa</button>
                       )}
@@ -903,14 +910,14 @@ export function DrinksPage() {
               </tbody>
             </table>
           </div>
-          <ListPager page={deniPage} total={monthDeni.length} onPage={setDeniPage} />
+          {!printing && <ListPager page={deniPage} total={monthDeni.length} onPage={setDeniPage} />}
         </div>
       </section>
       )}
 
       {recordPage?.path === 'vilivyoharibika' && (
         <>
-          <section className="wallet-panel">
+          <section className="wallet-panel no-print">
             <div className="wallet-panel-head">
               <div>
                 <h2>Ongeza vinywaji vilivyoharibika</h2>
@@ -973,7 +980,7 @@ export function DrinksPage() {
                   <tbody>
                     {monthDamages.length === 0 ? (
                       <tr><td colSpan={5}><div className="empty-state wallet-empty"><h3>Hakuna vinywaji vilivyoharibika mwezi huu</h3></div></td></tr>
-                    ) : pageRows(monthDamages, damagePage).map(row => (
+                    ) : visibleRows(monthDamages, damagePage, printing).map(row => (
                       <tr key={row.id}>
                         <td>{formatDate(row.damaged_on)}</td>
                         <td>{row.product_name}</td>
@@ -985,7 +992,7 @@ export function DrinksPage() {
                   </tbody>
                 </table>
               </div>
-              <ListPager page={damagePage} total={monthDamages.length} onPage={setDamagePage} />
+              {!printing && <ListPager page={damagePage} total={monthDamages.length} onPage={setDamagePage} />}
             </div>
           </section>
         </>
@@ -993,7 +1000,7 @@ export function DrinksPage() {
 
       {recordPage?.path === 'faida' && (
         <>
-          <section className="wallet-panel">
+          <section className="wallet-panel no-print">
             <div className="wallet-panel-head">
               <div>
                 <h2>Withdraw faida ya soda</h2>
@@ -1043,7 +1050,7 @@ export function DrinksPage() {
                   <tbody>
                     {formWithdrawals.length === 0 ? (
                       <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna faida iliyotolewa mwezi huu</h3></div></td></tr>
-                    ) : pageRows(formWithdrawals, withdrawPage).map(row => (
+                    ) : visibleRows(formWithdrawals, withdrawPage, printing).map(row => (
                       <tr key={row.id}>
                         <td>{formatDate(row.created_at)}</td>
                         <td>{row.profit_month}</td>
@@ -1054,14 +1061,14 @@ export function DrinksPage() {
                   </tbody>
                 </table>
               </div>
-              <ListPager page={withdrawPage} total={formWithdrawals.length} onPage={setWithdrawPage} />
+              {!printing && <ListPager page={withdrawPage} total={formWithdrawals.length} onPage={setWithdrawPage} />}
             </div>
           </section>
         </>
       )}
 
       {modal && (
-        <div className="modal-overlay">
+        <div className="modal-overlay no-print">
           <div className="modal" style={{ maxWidth: 520, maxHeight: '92vh', overflowY: 'auto' }}>
             <div className="modal-header">
               <h2 style={{ fontSize: '1.05rem' }}>

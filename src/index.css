@@ -1736,6 +1736,12 @@ tbody tr:hover { background: var(--color-brand-xlight); }
   .main-content { width: 100% !important; }
   .receipt-card,
   [style*="border-radius"] { box-shadow: none !important; border: none !important; }
+
+  .drink-page table,
+  .wallet-page table { min-width: 0 !important; width: 100% !important; }
+  .drink-page .wallet-panel,
+  .wallet-page .wallet-panel { box-shadow: none !important; border: 0 !important; }
+  .wallet-order-print .wallet-screen { display: none !important; }
 }
 
 /* ============================================================
