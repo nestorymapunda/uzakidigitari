@@ -62,6 +62,12 @@ export function ExpensesPage() {
 
   async function onSubmit(data: ExpenseForm) {
     try {
+      const { data: walletBalance, error: walletError } = await supabase.rpc('fn_wallet_balance', { p_branch_id: activeBranch!.id })
+      if (walletError) throw walletError
+      if (Number(data.amount) > Number(walletBalance ?? 0)) {
+        toast.error(`Salio la wallet halitoshi. Linalopatikana: ${formatTZS(Math.max(0, Number(walletBalance ?? 0)))}`)
+        return
+      }
       const { error } = await supabase.from('expenses').insert({
         ...data,
         business_id: activeBusiness!.id,
@@ -89,7 +95,7 @@ export function ExpensesPage() {
       <div className="page-header">
         <div>
           <h1 className="page-title">Matumizi</h1>
-          <p className="page-subtitle">{formatDate(dateFrom)} — {formatDate(dateTo)} · Jumla: {formatTZS(total)}</p>
+          <p className="page-subtitle">{formatDate(dateFrom)} — {formatDate(dateTo)} · Jumla: {formatTZS(total)} · Matumizi yanapunguza faida ya mwezi, salio la wallet, na pesa za mauzo</p>
         </div>
         <button className="btn btn-primary" onClick={() => setModalOpen(true)}><Plus size={16} /> Rekodi Matumizi</button>
       </div>

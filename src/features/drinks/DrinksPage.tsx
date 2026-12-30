@@ -52,6 +52,14 @@ interface DeniRow {
   paid_on: string | null
 }
 
+interface ProfitWithdrawalRow {
+  id: string
+  profit_month: string
+  amount: number
+  description: string
+  created_at: string
+}
+
 interface DamageRow {
   id: string
   category: Category
@@ -64,7 +72,7 @@ interface DamageRow {
 
 interface WalletRow {
   id: string
-  kind: 'DEPOSIT' | 'SALE' | 'LOAN_IN' | 'ORDER' | 'LOAN_OUT' | 'DAMAGE'
+  kind: 'DEPOSIT' | 'SALE' | 'LOAN_IN' | 'ORDER' | 'LOAN_OUT' | 'DAMAGE' | 'PROFIT_OUT'
   amount: number
   description: string
   created_at: string
@@ -97,6 +105,7 @@ const WALLET_LABEL: Record<WalletRow['kind'], string> = {
   ORDER: 'Oda',
   LOAN_OUT: 'Rudisha mkopo',
   DAMAGE: 'Vilivyoharibika',
+  PROFIT_OUT: 'Faida iliyotolewa',
 }
 
 const RECORD_PAGES = [
@@ -107,6 +116,7 @@ const RECORD_PAGES = [
   { path: 'oda', title: 'Oda za vinywaji', note: 'Oda zilizolipwa mwezi huu' },
   { path: 'deni', title: 'Deni la vinywaji', note: 'Deni na malipo' },
   { path: 'vilivyoharibika', title: 'Vinywaji vilivyoharibika', note: 'Hasara inayopunguzwa kwenye wallet ya soda' },
+  { path: 'faida', title: 'Withdraw faida ya soda', note: 'Toa faida ya mwezi kutoka wallet ya soda' },
 ] as const
 
 function monthNow() {
@@ -148,6 +158,7 @@ export function DrinksPage() {
   const [removals, setRemovals] = useState<RemovalRow[]>([])
   const [deniRows, setDeniRows] = useState<DeniRow[]>([])
   const [damages, setDamages] = useState<DamageRow[]>([])
+  const [withdrawals, setWithdrawals] = useState<ProfitWithdrawalRow[]>([])
   const [walletRows, setWalletRows] = useState<WalletRow[]>([])
   const [orders, setOrders] = useState<OrderRow[]>([])
   const [sodaBalance, setSodaBalance] = useState(0)
@@ -159,6 +170,7 @@ export function DrinksPage() {
   const [removalPage, setRemovalPage] = useState(0)
   const [deniPage, setDeniPage] = useState(0)
   const [damagePage, setDamagePage] = useState(0)
+  const [withdrawPage, setWithdrawPage] = useState(0)
   const [orderPage, setOrderPage] = useState(0)
   const [walletPage, setWalletPage] = useState(0)
   const [dayPage, setDayPage] = useState(0)
@@ -190,6 +202,9 @@ export function DrinksPage() {
   const [damageKey, setDamageKey] = useState('')
   const [damageQty, setDamageQty] = useState('1')
   const [damageOn, setDamageOn] = useState(() => new Date().toISOString().slice(0, 10))
+  const [withdrawMonth, setWithdrawMonth] = useState(monthNow)
+  const [withdrawAmount, setWithdrawAmount] = useState('')
+  const [withdrawNote, setWithdrawNote] = useState('')
 
   useEffect(() => {
     if (activeBusiness && activeBranch) {
@@ -198,6 +213,7 @@ export function DrinksPage() {
       setRemovalPage(0)
       setDeniPage(0)
       setDamagePage(0)
+      setWithdrawPage(0)
       setOrderPage(0)
       setWalletPage(0)
       setDayPage(0)
@@ -208,23 +224,25 @@ export function DrinksPage() {
   async function loadAll() {
     if (!activeBranch) return
     setLoading(true)
-    const [stockRes, saleRes, removalRes, deniRes, damageRes, walletRes, orderRes, sodaRes, mainRes] = await Promise.all([
+    const [stockRes, saleRes, removalRes, deniRes, damageRes, withdrawRes, walletRes, orderRes, sodaRes, mainRes] = await Promise.all([
       supabase.from('drink_stock_entries').select('*').eq('branch_id', activeBranch.id).order('occurred_on', { ascending: false }).limit(500),
       supabase.from('drink_sales').select('*').eq('branch_id', activeBranch.id).order('sold_on', { ascending: false }).limit(500),
       supabase.from('drink_stock_removals').select('*').eq('branch_id', activeBranch.id).order('removed_on', { ascending: false }).limit(500),
       supabase.from('drink_deni').select('*').eq('branch_id', activeBranch.id).order('sold_on', { ascending: false }).limit(500),
       supabase.from('drink_damages').select('*').eq('branch_id', activeBranch.id).order('damaged_on', { ascending: false }).limit(500),
+      supabase.from('drink_profit_withdrawals').select('*').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
       supabase.from('drink_wallet_entries').select('*').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
       supabase.from('drink_orders').select('*').eq('branch_id', activeBranch.id).order('created_at', { ascending: false }).limit(500),
       supabase.rpc('fn_drink_wallet_balance', { p_branch_id: activeBranch.id }),
       supabase.rpc('fn_wallet_balance', { p_branch_id: activeBranch.id }),
     ])
-    if (stockRes.error || saleRes.error || removalRes.error || deniRes.error || damageRes.error) toast.error('Imeshindwa kupakia vinywaji')
+    if (stockRes.error || saleRes.error || removalRes.error || deniRes.error || damageRes.error || withdrawRes.error) toast.error('Imeshindwa kupakia vinywaji')
     setStock((stockRes.data ?? []) as StockRow[])
     setSales((saleRes.data ?? []) as SaleRow[])
     setRemovals((removalRes.data ?? []) as RemovalRow[])
     setDeniRows((deniRes.data ?? []) as DeniRow[])
     setDamages((damageRes.data ?? []) as DamageRow[])
+    setWithdrawals((withdrawRes.data ?? []) as ProfitWithdrawalRow[])
     setWalletRows((walletRes.data ?? []) as WalletRow[])
     setOrders((orderRes.data ?? []) as OrderRow[])
     setSodaBalance(Number(sodaRes.data ?? 0))
@@ -272,6 +290,10 @@ export function DrinksPage() {
   const monthRemovals = removals.filter(row => inMonth(row.removed_on, month))
   const monthDeni = deniRows.filter(row => !row.is_paid || inMonth(row.sold_on, month) || (row.paid_on ? inMonth(row.paid_on, month) : false))
   const monthDamages = damages.filter(row => inMonth(row.damaged_on, month))
+  const monthWithdrawals = withdrawals.filter(row => row.profit_month === month)
+  const monthWithdrawn = monthWithdrawals.reduce((sum, row) => sum + Number(row.amount), 0)
+  const formWithdrawals = withdrawals.filter(row => row.profit_month === withdrawMonth)
+  const formWithdrawn = formWithdrawals.reduce((sum, row) => sum + Number(row.amount), 0)
   const monthDamageTotal = monthDamages.reduce((sum, row) => sum + Number(row.amount), 0)
   const monthOrders = orders.filter(row => inMonth(row.created_at, month))
   const monthWallet = walletRows.filter(row => inMonth(row.created_at, month))
@@ -299,7 +321,17 @@ export function DrinksPage() {
   const monthRemovalSell = monthRemovals.reduce((sum, row) => sum + removalValue(row).sell, 0)
   const monthRemovalCost = monthRemovals.reduce((sum, row) => sum + removalValue(row).cost, 0)
   const monthDamageCost = Math.round(monthDamages.reduce((sum, row) => sum + Number(row.pieces) * (drinkPrice(row.category, row.product_name)?.cost ?? 0), 0))
-  const monthProfit = monthRemovalSell - monthRemovalCost - monthDamageCost
+  const monthProfit = monthRemovalSell - monthRemovalCost - monthDamageCost - monthWithdrawn
+  const withdrawProfitLeft = (() => {
+    const rows = removals.filter(row => inMonth(row.removed_on, withdrawMonth))
+    const damageRows = damages.filter(row => inMonth(row.damaged_on, withdrawMonth))
+    const sell = rows.reduce((sum, row) => sum + removalValue(row).sell, 0)
+    const cost = rows.reduce((sum, row) => sum + removalValue(row).cost, 0)
+    const damageCost = Math.round(damageRows.reduce((sum, row) => sum + Number(row.pieces) * (drinkPrice(row.category, row.product_name)?.cost ?? 0), 0))
+    const withdrawn = withdrawals.filter(row => row.profit_month === withdrawMonth).reduce((sum, row) => sum + Number(row.amount), 0)
+    return sell - cost - damageCost - withdrawn
+  })()
+  const withdrawRoom = Math.max(0, Math.min(withdrawProfitLeft, sodaBalance))
   const monthStockBuy = monthStock.reduce((sum, row) => sum + Number(row.buy_total), 0)
   const monthStockSell = Math.round(monthStock.reduce((sum, row) => sum + Number(row.pieces) * Number(row.sell_each), 0))
   const removalSellAll = removals.reduce((sum, row) => sum + removalValue(row).sell, 0)
@@ -492,6 +524,44 @@ export function DrinksPage() {
     void loadAll()
   }
 
+  async function saveWithdraw() {
+    if (!activeBranch) return
+    const amount = Number(withdrawAmount)
+    if (!withdrawMonth) {
+      toast.error('Chagua mwezi')
+      return
+    }
+    if (!amount || amount <= 0) {
+      toast.error('Weka kiasi cha faida')
+      return
+    }
+    if (!withdrawNote.trim()) {
+      toast.error('Andika maelezo')
+      return
+    }
+    if (amount > withdrawRoom) {
+      toast.error(`Kiasi kinazidi faida au wallet ya soda. Unaweza kutoa hadi ${formatTZS(withdrawRoom)}.`)
+      return
+    }
+    setSaving(true)
+    const { error } = await supabase.rpc('fn_drink_withdraw_profit', {
+      p_branch_id: activeBranch.id,
+      p_month: withdrawMonth,
+      p_amount: amount,
+      p_description: withdrawNote.trim(),
+    })
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    toast.success('Faida ya soda imetolewa. Faida ya mwezi na wallet ya soda zimepungua.')
+    setWithdrawAmount('')
+    setWithdrawNote('')
+    setMonth(withdrawMonth)
+    void loadAll()
+  }
+
   if (section && !recordPage) return <Navigate to="/vinywaji" replace />
 
   return (
@@ -509,7 +579,7 @@ export function DrinksPage() {
         <div className="drink-actions">
           <label className="drink-month">
             Mwezi
-            <input className="form-control" type="month" value={month} onChange={event => { setMonth(event.target.value); setStockPage(0); setSalePage(0); setRemovalPage(0); setDeniPage(0); setDamagePage(0); setOrderPage(0); setDayPage(0); setWalletPage(0) }} />
+            <input className="form-control" type="month" value={month} onChange={event => { setMonth(event.target.value); setWithdrawMonth(event.target.value); setStockPage(0); setSalePage(0); setRemovalPage(0); setDeniPage(0); setDamagePage(0); setWithdrawPage(0); setOrderPage(0); setDayPage(0); setWalletPage(0) }} />
           </label>
           {!recordPage && (
             <>
@@ -537,7 +607,7 @@ export function DrinksPage() {
         <article className="kpi-card">
           <div className="kpi-label">Faida ya mwezi</div>
           <div className="kpi-value" style={{ color: monthProfit < 0 ? 'var(--color-danger)' : '#0A5C45' }}>{formatTZS(monthProfit)}</div>
-          <div className="kpi-change">Bei ya kuuza {formatTZS(monthRemovalSell)} pungufu gharama {formatTZS(monthRemovalCost + monthDamageCost)}</div>
+          <div className="kpi-change">Bei ya kuuza {formatTZS(monthRemovalSell)} pungufu gharama {formatTZS(monthRemovalCost + monthDamageCost)} na faida iliyotolewa {formatTZS(monthWithdrawn)}</div>
         </article>
         <article className="kpi-card">
           <div className="kpi-label">Mauzo ya mwezi</div>
@@ -916,6 +986,75 @@ export function DrinksPage() {
                 </table>
               </div>
               <ListPager page={damagePage} total={monthDamages.length} onPage={setDamagePage} />
+            </div>
+          </section>
+        </>
+      )}
+
+      {recordPage?.path === 'faida' && (
+        <>
+          <section className="wallet-panel">
+            <div className="wallet-panel-head">
+              <div>
+                <h2>Withdraw faida ya soda</h2>
+                <p>Kiasi hakiwezi kuzidi faida ya mwezi uliochagua. Wallet ya soda pia inapungua.</p>
+              </div>
+            </div>
+            <div className="wallet-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="form-group">
+                <label className="form-label">Mwezi</label>
+                <input className="form-control" type="month" value={withdrawMonth} onChange={event => { setWithdrawMonth(event.target.value); setMonth(event.target.value); setWithdrawPage(0) }} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Kiasi</label>
+                <input className="form-control" type="number" min="1" value={withdrawAmount} onChange={event => setWithdrawAmount(event.target.value)} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Maelezo</label>
+                <input className="form-control" value={withdrawNote} onChange={event => setWithdrawNote(event.target.value)} placeholder="Andika maelezo" />
+              </div>
+              <p className="drink-note">
+                Faida ya mwezi iliyobaki: <strong>{formatTZS(Math.max(0, withdrawProfitLeft))}</strong>. Wallet ya soda: <strong>{formatTZS(sodaBalance)}</strong>. Unaweza kutoa hadi <strong>{formatTZS(withdrawRoom)}</strong>.
+              </p>
+              <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveWithdraw()}>
+                {saving ? 'Inahifadhi...' : 'Toa faida'}
+              </button>
+            </div>
+          </section>
+
+          <section className="wallet-panel">
+            <div className="wallet-panel-head">
+              <div>
+                <h2>Faida iliyotolewa</h2>
+                <p>Jumla ya mwezi: {formatTZS(formWithdrawn)}</p>
+              </div>
+            </div>
+            <div className="wallet-panel-body">
+              <div className="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tarehe</th>
+                      <th>Mwezi</th>
+                      <th>Maelezo</th>
+                      <th>Kiasi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {formWithdrawals.length === 0 ? (
+                      <tr><td colSpan={4}><div className="empty-state wallet-empty"><h3>Hakuna faida iliyotolewa mwezi huu</h3></div></td></tr>
+                    ) : pageRows(formWithdrawals, withdrawPage).map(row => (
+                      <tr key={row.id}>
+                        <td>{formatDate(row.created_at)}</td>
+                        <td>{row.profit_month}</td>
+                        <td>{row.description}</td>
+                        <td style={{ fontWeight: 700 }}>{formatTZS(Number(row.amount))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <ListPager page={withdrawPage} total={formWithdrawals.length} onPage={setWithdrawPage} />
             </div>
           </section>
         </>

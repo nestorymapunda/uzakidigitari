@@ -140,7 +140,7 @@ export function PosPage() {
 
   function setDiscount(val: number) {
     setCart(prev => {
-      const disc = Math.min(val, prev.subtotal)
+      const disc = Math.min(Math.max(0, val), prev.subtotal)
       const total = Math.max(0, prev.subtotal - disc)
       return { ...prev, discount: disc, total, cash_amount: total }
     })

@@ -270,13 +270,13 @@ export function WalletPage() {
             <div className="kpi-icon" style={{ background: '#0A5C45' }}><Wallet size={20} /></div>
             <div className="kpi-label">Salio la wallet</div>
             <div className="kpi-value">{loading ? '—' : formatTZS(Math.max(0, walletBalance))}</div>
-            <div className="kpi-change text-muted">Mauzo yaliyohifadhiwa, deposit, na oda</div>
+            <div className="kpi-change text-muted">Mauzo, deposit, oda, na matumizi</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#0F766E' }}><ShoppingBag size={20} /></div>
             <div className="kpi-label">Pesa za mauzo</div>
             <div className="kpi-value">{loading ? '—' : formatTZS(Math.max(0, cashSales))}</div>
-            <div className="kpi-change text-muted">Mauzo yaliyolipwa, pamoja na deni lililolipwa</div>
+            <div className="kpi-change text-muted">Mauzo yaliyolipwa, pungufu matumizi</div>
           </div>
           <div className="kpi-card">
             <div className="kpi-icon" style={{ background: '#1D4E89' }}><PiggyBank size={20} /></div>
