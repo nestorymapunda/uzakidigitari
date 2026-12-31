@@ -125,9 +125,9 @@ const RECORD_PAGES = [
   { path: 'mauzo', title: 'Mauzo ya kila siku', note: 'Mauzo ya taslimu na deni lililolipwa' },
   { path: 'oda', title: 'Oda za vinywaji', note: 'Oda zilizolipwa mwezi huu' },
   { path: 'deni', title: 'Deni la vinywaji', note: 'Deni na malipo' },
-  { path: 'vilivyoharibika', title: 'Vinywaji vilivyoharibika', note: 'Hasara inayopunguzwa kwenye wallet ya vinywaji' },
+  { path: 'vilivyoharibika', title: 'Vinywaji vilivyoharibika', note: 'Hasara inayopunguzwa kwenye faida ya mwezi ya vinywaji' },
   { path: 'faida', title: 'Withdraw faida ya vinywaji', note: 'Toa faida ya mwezi kutoka wallet ya vinywaji' },
-  { path: 'kopa', title: 'Kopa kutoka vinywaji', note: 'Mkopo unaopunguza wallet ya vinywaji' },
+  { path: 'kopa', title: 'Weka pesa au kopa kutoka vinywaji', note: 'Weka pesa kwenye wallet au kopa kutoka vinywaji' },
 ] as const
 
 function monthNow() {
@@ -185,6 +185,7 @@ export function DrinksPage() {
   const [damagePage, setDamagePage] = useState(0)
   const [withdrawPage, setWithdrawPage] = useState(0)
   const [loanPage, setLoanPage] = useState(0)
+  const [depositPage, setDepositPage] = useState(0)
   const [orderPage, setOrderPage] = useState(0)
   const [walletPage, setWalletPage] = useState(0)
   const [dayPage, setDayPage] = useState(0)
@@ -222,6 +223,9 @@ export function DrinksPage() {
   const [loanAmount, setLoanAmount] = useState('')
   const [loanNote, setLoanNote] = useState('')
   const [loanDate, setLoanDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [kopaAction, setKopaAction] = useState<'deposit' | 'borrow'>('deposit')
+  const [depositAmount, setDepositAmount] = useState('')
+  const [depositNote, setDepositNote] = useState('')
 
   useEffect(() => {
     if (activeBusiness && activeBranch) {
@@ -232,6 +236,7 @@ export function DrinksPage() {
       setDamagePage(0)
       setWithdrawPage(0)
       setLoanPage(0)
+      setDepositPage(0)
       setOrderPage(0)
       setWalletPage(0)
       setDayPage(0)
@@ -317,6 +322,8 @@ export function DrinksPage() {
   const monthDamageTotal = monthDamages.reduce((sum, row) => sum + Number(row.amount), 0)
   const monthOrders = orders.filter(row => inMonth(row.created_at, month))
   const monthWallet = walletRows.filter(row => inMonth(row.created_at, month))
+  const monthDeposits = walletRows.filter(row => row.kind === 'DEPOSIT' && inMonth(row.created_at, month))
+  const monthDepositTotal = monthDeposits.reduce((sum, row) => sum + Number(row.amount), 0)
 
   const dayRows = useMemo(() => {
     const days = new Map<string, Record<Category, number>>()
@@ -340,16 +347,15 @@ export function DrinksPage() {
   }
   const monthRemovalSell = monthRemovals.reduce((sum, row) => sum + removalValue(row).sell, 0)
   const monthRemovalCost = monthRemovals.reduce((sum, row) => sum + removalValue(row).cost, 0)
-  const monthDamageCost = Math.round(monthDamages.reduce((sum, row) => sum + Number(row.pieces) * (drinkPrice(row.category, row.product_name)?.cost ?? 0), 0))
-  const monthProfit = monthRemovalSell - monthRemovalCost - monthDamageCost - monthWithdrawn
+  const monthProfit = monthRemovalSell - monthRemovalCost - monthDamageTotal - monthWithdrawn
   const withdrawProfitLeft = (() => {
     const rows = removals.filter(row => inMonth(row.removed_on, withdrawMonth))
     const damageRows = damages.filter(row => inMonth(row.damaged_on, withdrawMonth))
     const sell = rows.reduce((sum, row) => sum + removalValue(row).sell, 0)
     const cost = rows.reduce((sum, row) => sum + removalValue(row).cost, 0)
-    const damageCost = Math.round(damageRows.reduce((sum, row) => sum + Number(row.pieces) * (drinkPrice(row.category, row.product_name)?.cost ?? 0), 0))
+    const damageLoss = damageRows.reduce((sum, row) => sum + Number(row.amount), 0)
     const withdrawn = withdrawals.filter(row => row.profit_month === withdrawMonth).reduce((sum, row) => sum + Number(row.amount), 0)
-    return sell - cost - damageCost - withdrawn
+    return sell - cost - damageLoss - withdrawn
   })()
   const withdrawRoom = Math.max(0, Math.min(withdrawProfitLeft, sodaBalance))
   const monthStockBuy = monthStock.reduce((sum, row) => sum + Number(row.buy_total), 0)
@@ -539,7 +545,7 @@ export function DrinksPage() {
       toast.error(error.message)
       return
     }
-    toast.success('Vinywaji vilivyoharibika vimehifadhiwa na pesa zimepunguzwa kwenye wallet ya vinywaji')
+    toast.success('Vinywaji vilivyoharibika vimehifadhiwa. Hasara imepunguzwa kwenye faida ya mwezi ya vinywaji.')
     setDamageQty('1')
     void loadAll()
   }
@@ -579,6 +585,30 @@ export function DrinksPage() {
     setWithdrawAmount('')
     setWithdrawNote('')
     setMonth(withdrawMonth)
+    void loadAll()
+  }
+
+  async function saveDrinkDeposit() {
+    if (!activeBranch) return
+    const amount = Number(depositAmount)
+    if (!amount || amount <= 0) {
+      toast.error('Weka kiasi cha kuweka')
+      return
+    }
+    setSaving(true)
+    const { error } = await supabase.rpc('fn_drink_deposit', {
+      p_branch_id: activeBranch.id,
+      p_amount: amount,
+      p_description: depositNote.trim() || 'Pesa zilizowekwa kwenye wallet ya vinywaji',
+    })
+    setSaving(false)
+    if (error) {
+      toast.error(error.message)
+      return
+    }
+    toast.success('Pesa zimewekwa kwenye wallet ya vinywaji')
+    setDepositAmount('')
+    setDepositNote('')
     void loadAll()
   }
 
@@ -647,7 +677,7 @@ export function DrinksPage() {
         <div className="drink-actions">
           <label className="drink-month no-print">
             Mwezi
-            <input className="form-control" type="month" value={month} onChange={event => { setMonth(event.target.value); setWithdrawMonth(event.target.value); setStockPage(0); setSalePage(0); setRemovalPage(0); setDeniPage(0); setDamagePage(0); setWithdrawPage(0); setLoanPage(0); setOrderPage(0); setDayPage(0); setWalletPage(0) }} />
+            <input className="form-control" type="month" value={month} onChange={event => { setMonth(event.target.value); setWithdrawMonth(event.target.value); setStockPage(0); setSalePage(0); setRemovalPage(0); setDeniPage(0); setDamagePage(0); setWithdrawPage(0); setLoanPage(0); setDepositPage(0); setOrderPage(0); setDayPage(0); setWalletPage(0) }} />
           </label>
           {recordPage && (
             <button type="button" className="btn btn-secondary no-print" onClick={printAll}>
@@ -680,7 +710,7 @@ export function DrinksPage() {
         <article className="kpi-card">
           <div className="kpi-label">Faida ya mwezi</div>
           <div className="kpi-value" style={{ color: monthProfit < 0 ? 'var(--color-danger)' : '#0A5C45' }}>{formatTZS(monthProfit)}</div>
-          <div className="kpi-change">Bei ya kuuza {formatTZS(monthRemovalSell)} pungufu gharama {formatTZS(monthRemovalCost + monthDamageCost)} na faida iliyotolewa {formatTZS(monthWithdrawn)}</div>
+          <div className="kpi-change">Bei ya kuuza {formatTZS(monthRemovalSell)} pungufu gharama {formatTZS(monthRemovalCost)}, hasara ya vilivyoharibika {formatTZS(monthDamageTotal)}, na faida iliyotolewa {formatTZS(monthWithdrawn)}</div>
         </article>
         <article className="kpi-card">
           <div className="kpi-label">Mauzo ya mwezi</div>
@@ -987,7 +1017,7 @@ export function DrinksPage() {
             <div className="wallet-panel-head">
               <div>
                 <h2>Ongeza vinywaji vilivyoharibika</h2>
-                <p>Chagua kinywaji kilichosajiliwa. Bei ya kuuza inaonekana yenyewe.</p>
+                <p>Chagua kinywaji kilichosajiliwa. Bei ya kuuza inaonekana yenyewe. Hasara inapunguzwa kwenye faida ya vinywaji ya mwezi wa tarehe hii.</p>
               </div>
             </div>
             <div className="wallet-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -1028,7 +1058,7 @@ export function DrinksPage() {
             <div className="wallet-panel-head">
               <div>
                 <h2>Vinywaji vilivyoharibika</h2>
-                <p>Jumla ya mwezi: {formatTZS(monthDamageTotal)} · pesa hizi zimepunguzwa kwenye wallet ya vinywaji</p>
+                <p>Jumla ya mwezi: {formatTZS(monthDamageTotal)} · hasara hii imepunguzwa kwenye faida ya vinywaji ya mwezi huu</p>
               </div>
             </div>
             <div className="wallet-panel-body">
@@ -1138,29 +1168,88 @@ export function DrinksPage() {
           <section className="wallet-panel no-print">
             <div className="wallet-panel-head">
               <div>
-                <h2>Kopa kutoka vinywaji</h2>
-                <p>Kiasi hakiwezi kuzidi salio la wallet ya vinywaji. Mkopo ukishalipwa, pesa zinarudi.</p>
+                <h2>Weka pesa au kopa kutoka vinywaji</h2>
+                <p>Weka pesa ili kuongeza wallet ya vinywaji. Kopa kunapunguza wallet, na mkopo ukishalipwa pesa zinarudi.</p>
               </div>
             </div>
             <div className="wallet-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="form-group">
-                <label className="form-label">Kiasi</label>
-                <input className="form-control" type="number" min="1" value={loanAmount} onChange={event => setLoanAmount(event.target.value)} />
+              <div className="drink-wallet-tabs">
+                <button type="button" className={`btn ${kopaAction === 'deposit' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setKopaAction('deposit')}>Weka pesa</button>
+                <button type="button" className={`btn ${kopaAction === 'borrow' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setKopaAction('borrow')}>Kopa</button>
               </div>
-              <div className="form-group">
-                <label className="form-label">Maelezo</label>
-                <input className="form-control" value={loanNote} onChange={event => setLoanNote(event.target.value)} placeholder="Andika maelezo" />
+              {kopaAction === 'deposit' ? (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Kiasi</label>
+                    <input className="form-control" type="number" min="1" value={depositAmount} onChange={event => setDepositAmount(event.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Maelezo</label>
+                    <input className="form-control" value={depositNote} onChange={event => setDepositNote(event.target.value)} placeholder="Andika maelezo" />
+                  </div>
+                  <p className="drink-note">
+                    Wallet ya vinywaji: <strong>{formatTZS(sodaBalance)}</strong>. Pesa unazoweka zitaongezwa kwenye wallet hii.
+                  </p>
+                  <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveDrinkDeposit()}>
+                    {saving ? 'Inahifadhi...' : 'Weka pesa'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="form-group">
+                    <label className="form-label">Kiasi</label>
+                    <input className="form-control" type="number" min="1" value={loanAmount} onChange={event => setLoanAmount(event.target.value)} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Maelezo</label>
+                    <input className="form-control" value={loanNote} onChange={event => setLoanNote(event.target.value)} placeholder="Andika maelezo" />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Tarehe</label>
+                    <input className="form-control" type="date" value={loanDate} onChange={event => setLoanDate(event.target.value)} />
+                  </div>
+                  <p className="drink-note">
+                    Wallet ya vinywaji: <strong>{formatTZS(Math.max(0, sodaBalance))}</strong>. Unaweza kukopa hadi <strong>{formatTZS(Math.max(0, sodaBalance))}</strong>.
+                  </p>
+                  <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveDrinkLoan()}>
+                    {saving ? 'Inahifadhi...' : 'Kopa'}
+                  </button>
+                </>
+              )}
+            </div>
+          </section>
+
+          <section className="wallet-panel">
+            <div className="wallet-panel-head">
+              <div>
+                <h2>Pesa zilizowekwa</h2>
+                <p>Jumla ya mwezi: {formatTZS(monthDepositTotal)}</p>
               </div>
-              <div className="form-group">
-                <label className="form-label">Tarehe</label>
-                <input className="form-control" type="date" value={loanDate} onChange={event => setLoanDate(event.target.value)} />
+            </div>
+            <div className="wallet-panel-body">
+              <div className="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tarehe</th>
+                      <th>Maelezo</th>
+                      <th>Kiasi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {monthDeposits.length === 0 ? (
+                      <tr><td colSpan={3}><div className="empty-state wallet-empty"><h3>Hakuna pesa zilizowekwa mwezi huu</h3></div></td></tr>
+                    ) : visibleRows(monthDeposits, depositPage, printing).map(row => (
+                      <tr key={row.id}>
+                        <td>{formatDate(row.created_at)}</td>
+                        <td>{row.description}</td>
+                        <td style={{ fontWeight: 700 }}>{formatTZS(Number(row.amount))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <p className="drink-note">
-                Wallet ya vinywaji: <strong>{formatTZS(Math.max(0, sodaBalance))}</strong>. Unaweza kukopa hadi <strong>{formatTZS(Math.max(0, sodaBalance))}</strong>.
-              </p>
-              <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void saveDrinkLoan()}>
-                {saving ? 'Inahifadhi...' : 'Kopa'}
-              </button>
+              {!printing && <ListPager page={depositPage} total={monthDeposits.length} onPage={setDepositPage} />}
             </div>
           </section>
 
